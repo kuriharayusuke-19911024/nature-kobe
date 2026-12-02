@@ -2255,15 +2255,22 @@ const Btob = {
   },
   doLogin() { ls.set('nk-btob-pass', $('#pw').value.trim()); this.init(); },
   sell(p) { return markupPrice(+p || 0, this.D.markup); },
+  /* 金額が空の部位も保存できる。お客様の画面には出ない */
+  sub(r) { return +r.price > 0 ? '販売価格 ' + yen(this.sell(r.price)) + '/kg（税抜）' : '金額がまだ入っていません（お客様には出ません）'; },
+  todoText() {
+    const todo = this.D.rows.filter(r => String(r.name || '').trim() && !(+r.price > 0)).length;
+    return todo ? '金額がまだの部位：' + todo + '件' : '';
+  },
   render() {
     const D = this.D, rows = D.rows;
     $('#app').innerHTML = brandBar('BtoB 価格', `<button class="btn sm" onclick="Btob.logout()">ログアウト</button>`) + `
     <div class="wrap">
       <div class="card">
         <h3>仕切り価格（税抜・1kgあたり）</h3>
-        <p class="sm mut">部位名と仕切り価格を入れて「保存」を押してください。お客様が見るページには、ここに上乗せ率${D.markup}%を足した金額が出ます。</p>
+        <p class="sm mut">部位名と仕切り価格を入れて「保存」を押してください。お客様が見るページには、ここに上乗せ率${D.markup}%を足した金額が出ます。<br>金額がまだ決まっていない部位は、名前だけでも保存できます（お客様の画面には出ません）。</p>
         <div id="btob-rows">${rows.length ? rows.map((r, i) => this.rowHtml(r, i)).join('') : '<p class="mut sm" id="btob-empty">まだ1件も入っていません。「＋部位を追加」から入れてください。</p>'}</div>
         <p><button class="btn block" onclick="Btob.add()">＋部位を追加</button></p>
+        <p class="sm mut" id="btob-todo">${this.todoText()}</p>
         <p><button class="btn pri block" id="btob-save" onclick="Btob.save()">保存する</button></p>
       </div>
       <div class="card">
@@ -2287,21 +2294,22 @@ const Btob = {
         <span class="grow"></span>
         <button class="btn sm" onclick="Btob.del(${i})">削除</button>
       </div>
-      <div class="xs mut" id="btob-s${i}">${r.price ? '販売価格 ' + yen(this.sell(r.price)) + '/kg（税抜）' : ''}</div>
+      <div class="xs mut" id="btob-s${i}">${this.sub(r)}</div>
     </div>`;
   },
   set(i, k, v) {
     const r = this.D.rows[i]; if (!r) return;
     r[k] = k === 'price' ? (+v || 0) : v;
     this.D.dirty = true;
-    const el = $('#btob-s' + i); if (el) el.textContent = r.price ? '販売価格 ' + yen(this.sell(r.price)) + '/kg（税抜）' : '';
+    const el = $('#btob-s' + i); if (el) el.textContent = this.sub(r);
+    const n = $('#btob-todo'); if (n) n.textContent = this.todoText();
   },
   add() { this.D.rows.push({ name: '', price: 0 }); this.D.dirty = true; this.render(); },
   del(i) { this.D.rows.splice(i, 1); this.D.dirty = true; this.render(); },
   async save() {
     const items = this.D.rows.map(r => ({ name: String(r.name || '').trim(), price: +r.price || 0 }));
-    const bad = items.filter(x => (x.name && !x.price) || (!x.name && x.price));
-    if (bad.length) return toast('部位名と金額の両方を入れてください', true);
+    if (items.some(x => !x.name && x.price)) return toast('部位名を入れてください', true);
+    /* 名前だけの行は、金額待ちとしてそのまま保存する */
     const btn = $('#btob-save'); if (btn) { btn.disabled = true; btn.textContent = '保存中…'; }
     try {
       const r = await api('btobSave', { pass: this.pass(), items });
