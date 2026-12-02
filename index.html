@@ -544,6 +544,8 @@ const regionShip = (eid, addr) => {
 };
 /* 常温でお届けする販売会（お客様に冷凍・冷蔵を聞かない） */
 const roomTempEvent = eid => eid === NEGI_EVENT;
+/* BtoB（業務用）：梅本さんが入れた部位だけを出す。通常商品（小売価格）は出さない */
+const isBtobEvent = eid => eid === 'BTOB';
 /* お届け希望日に選べる範囲。発送まで1週間ほどかかるため最短は注文の7日後、
    年内は冷凍発送で指定日可能（碓永さん 2026-11-16） */
 const OSEIBO_HOPE_MAX = '2026-12-31';
@@ -563,7 +565,9 @@ function orderCostOf(o){
   (o.items || []).forEach(i => {
     // 販売会ごとの追加商品は、注文に原価（cost）が入っている。それ以外は商品の原価表を使う
     const table = COST_BY_EVENT[o.eventId] || COST_PER_KG;
-    const p = i.cost != null && i.cost !== '' ? +i.cost : table[i.name];
+    /* BtoBは仕切り価格（上乗せ前の値段）がそのまま原価になる */
+    const base = isBtobEvent(o.eventId) && i.basePrice !== '' && i.basePrice != null ? +i.basePrice : null;
+    const p = base != null ? base : i.cost != null && i.cost !== '' ? +i.cost : table[i.name];
     if (p == null || p === '' || isNaN(p)) { unknown = true; return; }
     cost += (+i.g || 0) * (+i.count || 0) / 1000 * p;
   });
@@ -1347,8 +1351,10 @@ const Customer = {
     $('#app').innerHTML = '<div class="loading">読み込み中…</div>';
     try {
       const r = await api('public', { e: eid });
+      /* BtoBは仕切り価格から作った部位だけ。通常商品に上乗せした値段を出してしまわないように */
+      const prods = isBtobEvent(eid) ? (r.products || []).filter(p => p.cat === '追加').map(p => Object.assign({}, p, { cat: '業務用' })) : r.products;
       const draft = (() => { try { return JSON.parse(ls.get('nk-draft-' + eid) || 'null'); } catch (e) { return null; } })();
-      this.C = { eid, ev: r.event, products: r.products, S: r.settings, step: 1, cart: {}, err: '', sending: false,
+      this.C = { eid, ev: r.event, products: prods, S: r.settings, step: 1, cart: {}, err: '', sending: false,
         info: { name: '', email: '', phone: '', zip: '', address: '', storage: '', payment: '', receipt: false, receiptTo: '', noshi: false, noshiType: '御歳暮', noshiName: '', hopeDate: '', shipOn: false, shipName: '', shipPhone: '', shipZip: '', shipAddress: '', note: '', clientKey: 'c' + Date.now() + Math.random().toString(36).slice(2, 7) } };
       if (draft) { this.C.cart = draft.cart || {}; Object.assign(this.C.info, draft.info || {}); }
       Object.keys(this.C.cart).forEach(pid => { const pr = r.products.find(x => x.id === pid); if (!pr) { delete this.C.cart[pid]; return; } this.C.cart[pid].forEach(l => { if (!gOk(pr, +l.g)) l.g = gOpts(pr).find(g => g >= +l.g) || gOpts(pr).slice(-1)[0]; }); });
@@ -1392,7 +1398,7 @@ const Customer = {
   head() {
     const ev = this.C.ev;
     return `${DEMO ? '<div class="demo">プレビュー（デモデータ）：ここでの注文は保存されません</div>' : ''}${ev.net ? '<div class="netbar">🛒 ネット販売　※お振込みでのご注文</div>' : ''}<div class="brand"><div class="logo">NATURE <span>KOBE</span></div><div class="sub">${roomTempEvent(this.C.eid) ? '朝来市産 岩津ねぎ ご注文' : '但馬牛・神戸ビーフ ご注文'}</div></div>
-    <div class="wrap">${langBar()}<p class="news-link"><a href="?page=info&e=${encodeURIComponent(this.C.eid)}">📰 NATURE KOBEについて</a></p><h1 class="serif">${h(ev.name)}</h1><div class="mut sm"><span>${(shipFreeEvent(this.C.eid) || roomTempEvent(this.C.eid)) && ev.date ? '<span data-i18n="orderDeadline">ご注文締切</span> ' : ''}${h(jdate(ev.date))}</span>${ev.venue ? '　' + h(ev.venue) : ''}　<span>${shipFreeEvent(this.C.eid) || roomTempEvent(this.C.eid) ? '全国へお届けします' : ev.net ? 'ネットでのご注文' : 'ご参加の皆さま限定'}</span></div></div>`;
+    <div class="wrap">${langBar()}<p class="news-link"><a href="?page=info&e=${encodeURIComponent(this.C.eid)}">📰 NATURE KOBEについて</a></p><h1 class="serif">${h(ev.name)}</h1><div class="mut sm"><span>${(shipFreeEvent(this.C.eid) || roomTempEvent(this.C.eid)) && ev.date ? '<span data-i18n="orderDeadline">ご注文締切</span> ' : ''}${h(jdate(ev.date))}</span>${ev.venue ? '　' + h(ev.venue) : ''}　<span>${shipFreeEvent(this.C.eid) || roomTempEvent(this.C.eid) ? '全国へお届けします' : ev.net ? 'ネットでのご注文' : isBtobEvent(this.C.eid) ? '業務用のお客様向け' : 'ご参加の皆さま限定'}</span></div></div>`;
   },
   renderItems() {
     const C = this.C, cats = [];
