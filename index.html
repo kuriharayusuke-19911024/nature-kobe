@@ -361,6 +361,8 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbyb0FqyJm6nmEuCcrbT5idh
 const DEMO = !!window.__DEMO;
 const $ = (s, r = document) => r.querySelector(s);
 const h = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/* onclick などの中にJSの文字列として値を埋めるときに使う（商品IDに部位名が入るため） */
+const js = v => h(JSON.stringify(String(v == null ? '' : v)));
 const yen = n => '¥' + Math.round(+n || 0).toLocaleString('ja-JP');
 const gl = g => { g = +g || 0; return g >= 1000 ? (+(g / 1000).toFixed(2)) + 'kg' : g + 'g'; };
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -556,7 +558,8 @@ function parseExtras(s){
   return String(s || '').split(/[,，]/).map(t => t.trim()).filter(Boolean).map(t => {
     const [n, p, c] = t.split(':').map(x => (x || '').trim());
     return { name: n, price: +p || 0, cost: +c || 0 };
-  }).filter(x => x.name && x.price > 0);
+  /* 金額が未入力（0円）の部位も残す。消すと、入力待ちの部位が管理画面を開いただけで飛ぶ */
+  }).filter(x => x.name);
 }
 function extrasText(list){ return (list || []).map(x => `${x.name}:${x.price}:${x.cost || 0}`).join(','); }
 // 注文ひとつの原価（円）と、原価が不明な商品の有無
@@ -1310,7 +1313,8 @@ async function hubEvent(eid) {
     const ev = (r && r.event) || null;
     if (!ev || ev.open === false) return null;
     const today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
-    if (ev.date && String(ev.date).slice(0, 10) < today) return null;
+    /* 通年のネット販売は日付で閉じない */
+    if (eid !== HUB.net && ev.date && String(ev.date).slice(0, 10) < today) return null;
     return ev;
   } catch (err) { return null; }
 }
@@ -1403,7 +1407,8 @@ const Customer = {
   renderItems() {
     const C = this.C, cats = [];
     if (C.eid === NEGI_EVENT) return this.renderNegi();
-    if (C.eid === OSEIBO_EVENT || C.products.some(p => setOf(p))) return this.renderOseibo();
+    if (!isBtobEvent(C.eid) && (C.eid === OSEIBO_EVENT || C.products.some(p => setOf(p)))) return this.renderOseibo();
+    if (!C.products.length) return this.emptyNote();
     C.products.forEach(p => { if (!cats.includes(p.cat)) cats.push(p.cat); });
     return `<p class="sm mut" style="margin:12px 0 0" data-i18n="intro">量（g）と個数を選ぶと金額が自動で計算されます。表示価格は<b>税抜・1kgあたり</b>です。<br>お肉は<b>300g単位</b>でお選びいただけます。</p>${parsePerks(C.ev.perks).length ? `<div class="card" style="background:var(--goldl);border-color:#e6d3a8;margin-top:10px"><div data-i18n="perks"><b>🍷 ご購入特典（税抜のお肉代の合計）</b></div><div class="sm">${parsePerks(C.ev.perks).map(p => `${yen(p.min)}以上 → ${yen(p.val)}相当のワイン`).join('<br>')}</div><div class="xs mut" data-i18n="perksNote">ワインは発送完了後、店頭でお渡しします。</div></div>` : ''}` +
       cats.map(cat => `<div class="cat"><h3>${h(cat)}</h3>${C.products.filter(p => p.cat === cat).map(p => this.prodHtml(p)).join('')}</div>`).join('') +
@@ -1430,30 +1435,31 @@ const Customer = {
   /* お歳暮セット：gは固定なので個数だけ選んでもらう */
   setProdHtml(p, s) {
     const l = (this.C.cart[p.id] || [])[0];
-    return `<div class="prod set ${l ? 'has' : ''}" id="prod-${p.id}">
+    return `<div class="prod set ${l ? 'has' : ''}" id="prod-${h(p.id)}">
       <div class="prow"><div class="grow">
         <div class="nm">${h(s.head || (s.type ? (s.type === '量' ? '量重視' : '質重視') : s.label))}<span class="stag">合計${s.g.toLocaleString()}g</span></div>
         ${s.head || s.type ? `<div class="setc">${h(s.label)}</div>` : ''}
         <div class="pr"><b>${yen(s.tier)}</b> <span class="mut xs">${s.note || '税抜・全国送料込み'}</span></div>
-      </div>${l ? '' : `<button class="btn sm pri" onclick="Customer.add('${p.id}')">＋ 追加</button>`}</div>
-      ${l ? `<div class="line"><span class="grow sm">個数</span><span class="stepper"><button onclick="Customer.cnt('${p.id}',0,-1)" aria-label="減らす">−</button><span>${l.count}</span><button onclick="Customer.cnt('${p.id}',0,1)" aria-label="増やす">＋</button></span><span class="amt num">${yen(s.tier * l.count)}</span><button class="del" onclick="Customer.del('${p.id}',0)">削除</button></div>` : ''}</div>`;
+      </div>${l ? '' : `<button class="btn sm pri" onclick="Customer.add(${js(p.id)})">＋ 追加</button>`}</div>
+      ${l ? `<div class="line"><span class="grow sm">個数</span><span class="stepper"><button onclick="Customer.cnt(${js(p.id)},0,-1)" aria-label="減らす">−</button><span>${l.count}</span><button onclick="Customer.cnt(${js(p.id)},0,1)" aria-label="増やす">＋</button></span><span class="amt num">${yen(s.tier * l.count)}</span><button class="del" onclick="Customer.del(${js(p.id)},0)">削除</button></div>` : ''}</div>`;
   },
+  emptyNote() { return '<div class="card"><p class="mut">ただいま価格を準備中です。恐れ入りますが、しばらくしてから開いてください。</p></div>'; },
   prodHtml(p) {
     const st = setOf(p); if (st) return this.setProdHtml(p, st);
     const lines = this.C.cart[p.id] || [];
-    return `<div class="prod ${lines.length ? 'has' : ''}" id="prod-${p.id}">
-      <div class="prow">${PHOTOS[p.id] ? `<img class="pimg" src="${PHOTOS[p.id]}" alt="${h(p.cat + ' ' + p.name)}" loading="lazy" onclick="showPhoto('${p.id}')">` : ''}<div class="grow"><div class="nm">${h(p.name)}${p.variable ? '<span class="var">価格変動</span>' : ''}</div><div class="pr"><b>${yen(p.price)}${p.variable ? '〜' : ''}</b> / kg（100gあたり ${yen(p.price / 10)}）</div></div>
-      ${lines.length ? '' : `<button class="btn sm pri" onclick="Customer.add('${p.id}')">＋ 追加</button>`}</div>
+    return `<div class="prod ${lines.length ? 'has' : ''}" id="prod-${h(p.id)}">
+      <div class="prow">${PHOTOS[p.id] ? `<img class="pimg" src="${PHOTOS[p.id]}" alt="${h(p.cat + ' ' + p.name)}" loading="lazy" onclick="showPhoto(${js(p.id)})">` : ''}<div class="grow"><div class="nm">${h(p.name)}${p.variable ? '<span class="var">価格変動</span>' : ''}</div><div class="pr"><b>${yen(p.price)}${p.variable ? '〜' : ''}</b> / kg（100gあたり ${yen(p.price / 10)}）</div></div>
+      ${lines.length ? '' : `<button class="btn sm pri" onclick="Customer.add(${js(p.id)})">＋ 追加</button>`}</div>
       ${lines.map((l, i) => this.lineHtml(p, l, i)).join('')}
-      ${lines.length ? `<button class="addmore" onclick="Customer.add('${p.id}')">＋ 別の量でも追加</button>` : ''}</div>`;
+      ${lines.length ? `<button class="addmore" onclick="Customer.add(${js(p.id)})">＋ 別の量でも追加</button>` : ''}</div>`;
   },
   lineHtml(p, l, i) {
     return `<div class="line">
-      <select aria-label="量" onchange="Customer.setG('${p.id}',${i},this.value)">${gOpts(p).map(g => `<option value="${g}" ${+l.g === g ? 'selected' : ''}>${gl(g)}</option>`).join('')}</select>
+      <select aria-label="量" onchange="Customer.setG(${js(p.id)},${i},this.value)">${gOpts(p).map(g => `<option value="${g}" ${+l.g === g ? 'selected' : ''}>${gl(g)}</option>`).join('')}</select>
       <span class="mut">×</span>
-      <span class="stepper"><button onclick="Customer.cnt('${p.id}',${i},-1)" aria-label="減らす">−</button><span>${l.count}</span><button onclick="Customer.cnt('${p.id}',${i},1)" aria-label="増やす">＋</button></span>
-      <span class="amt num" id="amt-${p.id}-${i}">${yen(lineAmt(p.price, l.g, l.count))}</span>
-      <button class="del" onclick="Customer.del('${p.id}',${i})">削除</button></div>`;
+      <span class="stepper"><button onclick="Customer.cnt(${js(p.id)},${i},-1)" aria-label="減らす">−</button><span>${l.count}</span><button onclick="Customer.cnt(${js(p.id)},${i},1)" aria-label="増やす">＋</button></span>
+      <span class="amt num" id="amt-${h(p.id)}-${i}">${yen(lineAmt(p.price, l.g, l.count))}</span>
+      <button class="del" onclick="Customer.del(${js(p.id)},${i})">削除</button></div>`;
   },
   rerenderProd(pid) {
     const p = this.C.products.find(x => x.id === pid);
@@ -1776,7 +1782,7 @@ const Admin = {
   renderEdit() {
     const E = this.E, A = this.A, t = this.calcE();
     const PR = this.prodsFor(E.eventId);
-    const pOpts = sel => PR.map(p => `<option value="${p.id}" ${sel === p.id ? 'selected' : ''}>${h(p.cat)} ${h(p.name)}</option>`).join('') + `<option value="" ${!sel ? 'selected' : ''}>（自由入力）</option>`;
+    const pOpts = sel => PR.map(p => `<option value="${h(p.id)}" ${sel === p.id ? 'selected' : ''}>${h(p.cat)} ${h(p.name)}</option>`).join('') + `<option value="" ${!sel ? 'selected' : ''}>（自由入力）</option>`;
     const fld = (path, label, opt = {}) => `<label class="f">${label}</label><input class="in" type="${opt.type || 'text'}" value="${h(this.get(path))}" oninput="Admin.setE('${path}',this.value)" placeholder="${h(opt.ph || '')}">`;
     const segE = (path, opts) => `<div class="seg">${opts.map(o => `<label class="${this.get(path) === o ? 'on' : ''}"><input type="radio" ${this.get(path) === o ? 'checked' : ''} onchange="Admin.setE('${path}','${o}',1)">${o}</label>`).join('')}</div>`;
     openSheet(`<div class="hd"><button class="x" onclick="closeSheet()" aria-label="閉じる">✕</button><div class="t">${E.id ? h(E.id) + '　' + h(E.name) + ' 様' : '新しい注文'}</div><span class="chip c-${E.status}">${E.status}</span></div>
@@ -2239,16 +2245,24 @@ const Btob = {
   D: null,
   pass() { return ls.get('nk-btob-pass') || ''; },
   url() { return baseUrl() + '?e=' + BTOB_EVENT; },
+  /* 通信の間に別の画面へ移っていないか。移っていたら描かない */
+  mine() { return location.hash.slice(1).startsWith('btob') && !new URLSearchParams(location.search).get('e'); },
   async init() {
     document.title = 'BtoB 価格｜NATURE KOBE';
     if (!this.pass()) return this.login();
     $('#app').innerHTML = brandBar('BtoB 価格') + '<div class="loading">読み込み中…</div>';
     try {
       const r = await api('btob', { pass: this.pass() });
+      if (!this.mine()) return;
       /* markup は管理パスワードで入った人にだけ返ってくる。仕入れ先には販売価格を出さない */
-      this.D = { markup: r.markup == null ? null : +r.markup || 0, rows: (r.items || []).map(x => ({ name: x.name, price: x.price })), dirty: false };
+      this.D = { markup: r.markup == null ? null : +r.markup || 0, rows: (r.items || []).map(x => ({ name: x.name, price: x.price })), dirty: false, saving: false };
       this.render();
-    } catch (e) { ls.del('nk-btob-pass'); this.login(e.message); }
+    } catch (e) {
+      if (!this.mine()) return;
+      /* 通信が切れただけでパスワードを消さない。違うときだけ消す */
+      if (/パスワード/.test(e.message || '')) ls.del('nk-btob-pass');
+      this.login(e.message);
+    }
   },
   login(err) {
     $('#app').innerHTML = brandBar('BtoB 価格') + `<div class="wrap" style="max-width:420px"><div class="card">
@@ -2309,28 +2323,42 @@ const Btob = {
     </div>`;
   },
   set(i, k, v) {
+    if (this.D.saving) return;
     const r = this.D.rows[i]; if (!r) return;
     r[k] = k === 'price' ? (+v || 0) : v;
     this.D.dirty = true;
     const el = $('#btob-s' + i); if (el) el.textContent = this.sub(r);
     const n = $('#btob-todo'); if (n) n.textContent = this.todoText();
   },
-  add() { this.D.rows.push({ name: '', price: 0 }); this.D.dirty = true; this.render(); },
-  del(i) { this.D.rows.splice(i, 1); this.D.dirty = true; this.render(); },
+  add() { if (this.D.saving) return; this.D.rows.push({ name: '', price: 0 }); this.D.dirty = true; this.render(); },
+  del(i) { if (this.D.saving) return; this.D.rows.splice(i, 1); this.D.dirty = true; this.render(); },
   async save() {
+    if (!this.D || this.D.saving) return;      // 二重送信を防ぐ
     const items = this.D.rows.map(r => ({ name: String(r.name || '').trim(), price: +r.price || 0 }));
     if (items.some(x => !x.name && x.price)) return toast('部位名を入れてください', true);
     /* 名前だけの行は、金額待ちとしてそのまま保存する */
+    this.D.saving = true;
     const btn = $('#btob-save'); if (btn) { btn.disabled = true; btn.textContent = '保存中…'; }
     try {
       const r = await api('btobSave', { pass: this.pass(), items });
+      if (!this.D) return;                       // 保存中にログアウトされた
+      this.D.saving = false;
       this.D.rows = (r.items || []).map(x => ({ name: x.name, price: x.price }));
       if (r.markup != null) this.D.markup = +r.markup || 0;
       this.D.dirty = false;
+      if (!this.mine()) return;                  // 保存中に別の画面へ移った
       toast('保存しました'); this.render();
-    } catch (e) { toast(e.message, true); if (btn) { btn.disabled = false; btn.textContent = '保存する'; } }
+    } catch (e) {
+      if (!this.D) return;
+      this.D.saving = false;
+      toast(e.message, true);
+      const b2 = $('#btob-save'); if (b2) { b2.disabled = false; b2.textContent = '保存する'; }
+    }
   },
-  logout() { ls.del('nk-btob-pass'); this.D = null; this.login(); },
+  logout() {
+    if (this.D && this.D.dirty && !confirm('保存していない入力があります。破棄してログアウトしますか？')) return;
+    ls.del('nk-btob-pass'); this.D = null; this.login();
+  },
   qr() {
     const url = this.url();
     openSheet(`<div class="hd"><button class="x" onclick="closeSheet()">✕</button><div class="t">QRコード</div></div><div class="bd" style="text-align:center">
