@@ -122,7 +122,11 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:14px 0}
 /* お歳暮セット */
 .prod.set .prow{align-items:flex-start}
 .prod.set .nm{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.stag{font-size:11px;font-weight:600;color:#6b5b3e;background:var(--goldl);border:1px solid #e6d3a8;border-radius:999px;padding:1px 8px}
+.stag{font-size:11px;font-weight:600;color:#6b5b3e;background:var(--goldl);border:1px solid #e6d3a8;border-radius:999px;padding:1px 8px;margin-left:6px}
+.stag.so{color:#8a2b2b;background:#fbeaea;border-color:#eccaca}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}
+.prod.soldout{opacity:.62}
+.prod.soldout .pr{color:var(--mut)}
 .setc{font-size:13px;color:#333;margin:3px 0 2px;line-height:1.5}
 .prod.set .pr b{font-size:17px;color:var(--ink)}
 .prow{display:flex;align-items:center;gap:10px;padding:12px 14px}
@@ -441,7 +445,9 @@ function brandBar(title, right, tabs) {
 /* 量の選択肢：全商品300gパック単位（多い場合は個数で調整） */
 const isCut = p => false;
 const gOpts = p => { const a = []; for (let g = 300; g <= 3000; g += 300) a.push(g); return a; }; // お客さんは300g単位。管理画面からは任意のgで入力できる
-const gOk = (p, g) => g >= 300 && g % 300 === 0;
+/* 業務用（飲食店）はキロ単位・端数で頼まれるので、量を自由に入れてもらう */
+const freeGram = () => { try { return !!(Customer && Customer.C && isBtobEvent(Customer.C.eid)); } catch (e) { return false; } };
+const gOk = (p, g) => freeGram() ? g > 0 : (g >= 300 && g % 300 === 0);
 const MIN_PACK = 300;
 /* 商品写真（写真がある商品だけ表示。タップで拡大） */
 const PHOTOS = { 's-aka': 'img/s-aka.jpg?v=3', 's-shimo': 'img/s-shimo.jpg?v=2', 'st-aka': 'img/st-aka.jpg?v=2', 'st-shimo': 'img/st-shimo.jpg?v=2', 'o-kiri': 'img/o-kiri.jpg?v=2' };
@@ -1410,9 +1416,19 @@ const Customer = {
     if (!isBtobEvent(C.eid) && (C.eid === OSEIBO_EVENT || C.products.some(p => setOf(p)))) return this.renderOseibo();
     if (!C.products.length) return this.emptyNote();
     C.products.forEach(p => { if (!cats.includes(p.cat)) cats.push(p.cat); });
+    if (isBtobEvent(C.eid)) return this.renderBtob();
     return `<p class="sm mut" style="margin:12px 0 0" data-i18n="intro">量（g）と個数を選ぶと金額が自動で計算されます。表示価格は<b>税抜・1kgあたり</b>です。<br>お肉は<b>300g単位</b>でお選びいただけます。</p>${parsePerks(C.ev.perks).length ? `<div class="card" style="background:var(--goldl);border-color:#e6d3a8;margin-top:10px"><div data-i18n="perks"><b>🍷 ご購入特典（税抜のお肉代の合計）</b></div><div class="sm">${parsePerks(C.ev.perks).map(p => `${yen(p.min)}以上 → ${yen(p.val)}相当のワイン`).join('<br>')}</div><div class="xs mut" data-i18n="perksNote">ワインは発送完了後、店頭でお渡しします。</div></div>` : ''}` +
       cats.map(cat => `<div class="cat"><h3>${h(cat)}</h3>${C.products.filter(p => p.cat === cat).map(p => this.prodHtml(p)).join('')}</div>`).join('') +
       `<p class="xs mut">${Customer.sellerLine()}<br>${+C.S.shippingFee ? '※送料は1回のご注文につき ' + yen(C.S.shippingFee) + '（税別）です。<br>' : ''}<span data-i18n="varNote">※<span class="var">価格変動</span>の商品は、部位・入荷状況により価格が変わる場合があります。確定額はメールでご連絡します。</span><br>※${h(C.S.deliveryNote || '')}</p>`;
+  },
+  /* 業務用（PRIVATE PARTNERS）：量は自由入力。在庫を確認してからの確定になる */
+  renderBtob() {
+    const C = this.C, cats = [];
+    C.products.forEach(p => { if (!cats.includes(p.cat)) cats.push(p.cat); });
+    return `<p class="sm mut" style="margin:12px 0 0">量（g）と個数を入れると金額が自動で計算されます。表示価格は<b>税抜・1kgあたり</b>です。<br>量は<b>g単位で自由に</b>ご指定いただけます（例：1000g＝1kg、80g×12人分）。</p>
+      <div class="card" style="background:var(--goldl);border-color:#e6d3a8;margin-top:10px"><div class="sm">ご注文はいったん<b>ご注文希望</b>としてお預かりします。<br>在庫を確認のうえ、お受けできるかをご連絡いたします。</div></div>` +
+      cats.map(cat => `<div class="cat"><h3>${h(cat)}</h3>${C.products.filter(p => p.cat === cat).map(p => this.prodHtml(p)).join('')}</div>`).join('') +
+      `<p class="xs mut">${Customer.sellerLine()}<br>${+C.S.shippingFee ? '※送料は1回のご注文につき ' + yen(C.S.shippingFee) + '（税別）です。<br>' : ''}※${h(C.S.deliveryNote || '')}</p>`;
   },
   /* 岩津ねぎ：3kg単位で選ぶだけ。送料は住所で決まるので、ここでは目安だけ出す */
   renderNegi() {
@@ -1447,15 +1463,19 @@ const Customer = {
   prodHtml(p) {
     const st = setOf(p); if (st) return this.setProdHtml(p, st);
     const lines = this.C.cart[p.id] || [];
-    return `<div class="prod ${lines.length ? 'has' : ''}" id="prod-${h(p.id)}">
-      <div class="prow">${PHOTOS[p.id] ? `<img class="pimg" src="${PHOTOS[p.id]}" alt="${h(p.cat + ' ' + p.name)}" loading="lazy" onclick="showPhoto(${js(p.id)})">` : ''}<div class="grow"><div class="nm">${h(p.name)}${p.variable ? '<span class="var">価格変動</span>' : ''}</div><div class="pr"><b>${yen(p.price)}${p.variable ? '〜' : ''}</b> / kg（100gあたり ${yen(p.price / 10)}）</div></div>
-      ${lines.length ? '' : `<button class="btn sm pri" onclick="Customer.add(${js(p.id)})">＋ 追加</button>`}</div>
+    const so = !!p.soldout;
+    const stockTxt = p.stock != null && p.stock !== '' && +p.stock > 0 ? `<span class="stag">残り ${gl(+p.stock)}</span>` : '';
+    return `<div class="prod ${lines.length ? 'has' : ''} ${so ? 'soldout' : ''}" id="prod-${h(p.id)}">
+      <div class="prow">${PHOTOS[p.id] ? `<img class="pimg" src="${PHOTOS[p.id]}" alt="${h(p.cat + ' ' + p.name)}" loading="lazy" onclick="showPhoto(${js(p.id)})">` : ''}<div class="grow"><div class="nm">${so ? `<s>${h(p.name)}</s><span class="stag so">売り切れ</span>` : h(p.name)}${p.variable ? '<span class="var">価格変動</span>' : ''}${so ? '' : stockTxt}</div><div class="pr"><b>${yen(p.price)}${p.variable ? '〜' : ''}</b> / kg（100gあたり ${yen(p.price / 10)}）</div>${p.note ? `<div class="xs mut">${h(p.note)}</div>` : ''}</div>
+      ${so || lines.length ? '' : `<button class="btn sm pri" onclick="Customer.add(${js(p.id)})">＋ 追加</button>`}</div>
       ${lines.map((l, i) => this.lineHtml(p, l, i)).join('')}
-      ${lines.length ? `<button class="addmore" onclick="Customer.add(${js(p.id)})">＋ 別の量でも追加</button>` : ''}</div>`;
+      ${lines.length && !so ? `<button class="addmore" onclick="Customer.add(${js(p.id)})">＋ 別の量でも追加</button>` : ''}</div>`;
   },
   lineHtml(p, l, i) {
     return `<div class="line">
-      <select aria-label="量" onchange="Customer.setG(${js(p.id)},${i},this.value)">${gOpts(p).map(g => `<option value="${g}" ${+l.g === g ? 'selected' : ''}>${gl(g)}</option>`).join('')}</select>
+      ${freeGram()
+        ? `<input class="in" style="max-width:110px" type="number" inputmode="numeric" min="0" step="100" aria-label="量（g）" value="${+l.g || ''}" oninput="Customer.setCustomG(${js(p.id)},${i},this.value)"><span class="lb">g</span>`
+        : `<select aria-label="量" onchange="Customer.setG(${js(p.id)},${i},this.value)">${gOpts(p).map(g => `<option value="${g}" ${+l.g === g ? 'selected' : ''}>${gl(g)}</option>`).join('')}</select>`}
       <span class="mut">×</span>
       <span class="stepper"><button onclick="Customer.cnt(${js(p.id)},${i},-1)" aria-label="減らす">−</button><span>${l.count}</span><button onclick="Customer.cnt(${js(p.id)},${i},1)" aria-label="増やす">＋</button></span>
       <span class="amt num" id="amt-${h(p.id)}-${i}">${yen(lineAmt(p.price, l.g, l.count))}</span>
@@ -1470,7 +1490,7 @@ const Customer = {
   add(pid) {
     const C = this.C, p = C.products.find(x => x.id === pid), st = setOf(p);
     if (st) { C.cart[pid] = [{ g: st.g, count: 1 }]; this.rerenderProd(pid); return; } // セットは量が決まっている
-    (C.cart[pid] = C.cart[pid] || []).push({ g: isCut(p) ? 600 : 300, count: 1 }); this.rerenderProd(pid);
+    (C.cart[pid] = C.cart[pid] || []).push({ g: isBtobEvent(C.eid) ? 1000 : isCut(p) ? 600 : 300, count: 1 }); this.rerenderProd(pid);
   },
   del(pid, i) { const C = this.C; C.cart[pid].splice(i, 1); if (!C.cart[pid].length) delete C.cart[pid]; this.rerenderProd(pid); },
   setG(pid, i, v) { const l = this.C.cart[pid][i]; if (v === 'custom') { l.custom = true; } else { l.custom = false; l.g = +v; } this.rerenderProd(pid); },
@@ -1498,7 +1518,7 @@ const Customer = {
     I18N.apply();
   },
   go(step) {
-    if (step === 2 && this.items().some(i => !gOk(i.p, i.g))) { toast('お肉は300g単位で選んでください', true); return; }
+    if (step === 2 && this.items().some(i => !gOk(i.p, i.g))) { toast(freeGram() ? '量（g）を入れてください' : 'お肉は300g単位で選んでください', true); return; }
     this.C.step = step; this.C.err = ''; this.render(); window.scrollTo(0, 0);
   },
   set(k, v) { this.C.info[k] = v; this.save(); },
@@ -1637,11 +1657,13 @@ const Customer = {
         ? `<div class="card"><h3>お支払い</h3><p style="margin:0" data-i18n="payBank">ご注文から<b>3日以内</b>にお振込みください。<br>3日を過ぎても、<b>7日以内</b>にご入金いただければ受付いたします。<br>7日を過ぎた場合は、キャンセル扱いとさせていただきます。<br>ご入金を確認次第、領収書をメールでお送りします。</p>${bankBox}</div>`
         : `<div class="card"><h3>お支払い</h3><p style="margin:0" data-i18n="payCash">この画面をスタッフにお見せいただき、<b data-v>${h(payLabel(o.payment))}</b>でお支払いください。<br>お支払いを確認後、領収書をメールでお送りします。</p></div>`;
     $('#app').innerHTML = this.head() + `<div class="wrap"><div class="card" style="text-align:center;padding:26px 16px">
-      <div style="font-size:40px;color:var(--g)">✓</div><h2 style="margin:4px 0">ご注文ありがとうございます</h2>
+      <div style="font-size:40px;color:var(--g)">✓</div><h2 style="margin:4px 0">${isBtobEvent(C.eid) ? 'ご注文希望を承りました' : 'ご注文ありがとうございます'}</h2>
       <p class="mut sm">注文番号</p><p class="b" style="font-size:20px;margin:0">${h(o.id)}</p>
       <p style="font-size:22px;font-weight:700;margin:12px 0 0">${yen(o.total)} <span class="sm mut">（税込）</span></p></div>
-      ${payCard}
-      <div class="card"><p style="margin:0" data-i18n="doneMail">ご注文の確認メールを <b data-v>${h(o.email)}</b> にお送りします。<br>${h(C.S.deliveryNote || '')}発送の際は伝票番号をメールでお知らせします。</p></div>
+      ${isBtobEvent(C.eid) ? '' : payCard}
+      ${isBtobEvent(C.eid)
+        ? `<div class="card"><p style="margin:0">ただいま在庫を確認しております。<br>お受けできるかが決まりしだい、<b>${h(o.email)}</b> へご連絡いたします。<br class="sm">この時点ではまだ確定ではございませんので、あらかじめご了承ください。</p></div>`
+        : `<div class="card"><p style="margin:0" data-i18n="doneMail">ご注文の確認メールを <b data-v>${h(o.email)}</b> にお送りします。<br>${h(C.S.deliveryNote || '')}発送の際は伝票番号をメールでお知らせします。</p></div>`}
       ${shipFreeEvent(C.eid) || (o.shipTo && o.shipTo.on) ? `<div class="card"><h3>続けて別の方に贈る</h3>
         <p class="sm" style="margin:0 0 10px" data-i18n="againNote">お届け先が複数ある場合は、下のボタンから続けてご注文いただけます。<br><b>お名前・ご連絡先の入力は不要です</b>（お届け先だけご入力ください）。</p>
         <button class="btn pri block" onclick="Customer.again()">同じ内容で別の方に贈る</button></div>` : ''}
@@ -1652,7 +1674,7 @@ const Customer = {
 /* ===================================================================
    管理画面（栗原さん・牛尾さん）
    =================================================================== */
-const STATUSES = ['受付', '発注済', '発送済', 'キャンセル'];
+const STATUSES = ['希望', '受付', '発注済', '発送済', 'キャンセル'];
 const CARRIERS = ['ヤマト運輸', '佐川急便', '日本郵便', 'その他'];
 function trackUrl(carrier, no) {
   const n = String(no || '').replace(/[^0-9A-Za-z]/g, '');
@@ -2255,8 +2277,9 @@ const Btob = {
       const r = await api('btob', { pass: this.pass() });
       if (!this.mine()) return;
       /* markup は管理パスワードで入った人にだけ返ってくる。仕入れ先には販売価格を出さない */
-      this.D = { markup: r.markup == null ? null : +r.markup || 0, rows: (r.items || []).map(x => ({ name: x.name, price: x.price })), dirty: false, saving: false };
+      this.D = { markup: r.markup == null ? null : +r.markup || 0, rows: (r.items || []).map(x => this.row(x)), dirty: false, saving: false, wishes: null };
       this.render();
+      this.loadWishes();
     } catch (e) {
       if (!this.mine()) return;
       /* 通信が切れただけでパスワードを消さない。違うときだけ消す */
@@ -2275,12 +2298,14 @@ const Btob = {
     </div></div>`;
   },
   doLogin() { ls.set('nk-btob-pass', $('#pw').value.trim()); this.init(); },
+  row(x) { x = x || {}; return { name: x.name || '', price: +x.price || 0, note: x.note || '', stock: x.stock == null || x.stock === '' ? '' : +x.stock, soldout: !!x.soldout }; },
   canSell() { return this.D.markup != null; },
   sell(p) { return markupPrice(+p || 0, this.D.markup || 0); },
   /* 金額が空の部位も保存できる。お客様の画面には出ない */
   sub(r) {
     if (!(+r.price > 0)) return '金額がまだ入っていません（お客様には出ません）';
-    return this.canSell() ? '販売価格 ' + yen(this.sell(r.price)) + '/kg（税抜）' : '';
+    const sold = r.soldout ? '売り切れ表示中（選べません）　' : '';
+    return sold + (this.canSell() ? '販売価格 ' + yen(this.sell(r.price)) + '/kg（税抜）' : '');
   },
   todoText() {
     const todo = this.D.rows.filter(r => String(r.name || '').trim() && !(+r.price > 0)).length;
@@ -2298,6 +2323,7 @@ const Btob = {
         <p class="sm mut" id="btob-todo">${this.todoText()}</p>
         <p><button class="btn pri block" id="btob-save" onclick="Btob.save()">保存する</button></p>
       </div>
+      <div class="card" id="btob-wish">${this.wishHtml()}</div>
       <div class="card">
         <h3>お客様にお渡しするページ</h3>
         <p class="sm mut">このURLとQRを飲食店にお渡しください。上乗せ後の金額が出て、そのままご注文いただけます。</p>
@@ -2312,29 +2338,38 @@ const Btob = {
   },
   rowHtml(r, i) {
     return `<div class="card" style="padding:10px;margin:8px 0" id="btob-r${i}">
-      <input class="in" placeholder="部位名（例）経産 サーロイン" value="${h(r.name)}" oninput="Btob.set(${i},'name',this.value)">
+      <input class="in" aria-label="部位名" placeholder="部位名（例）経産 サーロイン" value="${h(r.name)}" oninput="Btob.set(${i},'name',this.value)">
       <div class="row" style="margin-top:6px;align-items:center">
-        <input class="in" style="max-width:140px" type="number" inputmode="numeric" min="0" step="10" placeholder="仕切り" value="${r.price || ''}" oninput="Btob.set(${i},'price',this.value)">
+        <input class="in" aria-label="仕切り価格" style="max-width:140px" type="number" inputmode="numeric" min="0" step="10" placeholder="仕切り" value="${r.price || ''}" oninput="Btob.set(${i},'price',this.value)">
         <span class="lb">円/kg（税抜）</span>
         <span class="grow"></span>
         <button class="btn sm" onclick="Btob.del(${i})">削除</button>
       </div>
+      <div class="row" style="margin-top:6px;align-items:center">
+        <input class="in" aria-label="残りの量（g）" style="max-width:140px" type="number" inputmode="numeric" min="0" step="100" placeholder="残り" value="${r.stock === '' ? '' : r.stock}" oninput="Btob.set(${i},'stock',this.value)">
+        <span class="lb">g（空なら出しません）</span>
+        <span class="grow"></span>
+        <label class="chk"><input type="checkbox" ${r.soldout ? 'checked' : ''} onchange="Btob.set(${i},'soldout',this.checked)"> 売り切れ</label>
+      </div>
+      <input class="in" aria-label="備考" style="margin-top:6px" placeholder="備考（例）※グルムキ（脂・スジ除去）重量に対する単価" value="${h(r.note)}" oninput="Btob.set(${i},'note',this.value)">
       <div class="xs mut" id="btob-s${i}">${this.sub(r)}</div>
     </div>`;
   },
   set(i, k, v) {
     if (this.D.saving) return;
     const r = this.D.rows[i]; if (!r) return;
-    r[k] = k === 'price' ? (+v || 0) : v;
+    r[k] = k === 'price' ? (+v || 0)
+      : k === 'stock' ? (String(v).trim() === '' ? '' : Math.max(0, Math.round(+v || 0)))
+        : k === 'soldout' ? !!v : v;
     this.D.dirty = true;
     const el = $('#btob-s' + i); if (el) el.textContent = this.sub(r);
     const n = $('#btob-todo'); if (n) n.textContent = this.todoText();
   },
-  add() { if (this.D.saving) return; this.D.rows.push({ name: '', price: 0 }); this.D.dirty = true; this.render(); },
+  add() { if (this.D.saving) return; this.D.rows.push(this.row()); this.D.dirty = true; this.render(); },
   del(i) { if (this.D.saving) return; this.D.rows.splice(i, 1); this.D.dirty = true; this.render(); },
   async save() {
     if (!this.D || this.D.saving) return;      // 二重送信を防ぐ
-    const items = this.D.rows.map(r => ({ name: String(r.name || '').trim(), price: +r.price || 0 }));
+    const items = this.D.rows.map(r => ({ name: String(r.name || '').trim(), price: +r.price || 0, note: String(r.note || '').trim(), stock: r.stock === '' ? '' : +r.stock || 0, soldout: !!r.soldout }));
     if (items.some(x => !x.name && x.price)) return toast('部位名を入れてください', true);
     /* 名前だけの行は、金額待ちとしてそのまま保存する */
     this.D.saving = true;
@@ -2343,7 +2378,7 @@ const Btob = {
       const r = await api('btobSave', { pass: this.pass(), items });
       if (!this.D) return;                       // 保存中にログアウトされた
       this.D.saving = false;
-      this.D.rows = (r.items || []).map(x => ({ name: x.name, price: x.price }));
+      this.D.rows = (r.items || []).map(x => this.row(x));
       if (r.markup != null) this.D.markup = +r.markup || 0;
       this.D.dirty = false;
       if (!this.mine()) return;                  // 保存中に別の画面へ移った
@@ -2353,6 +2388,48 @@ const Btob = {
       this.D.saving = false;
       toast(e.message, true);
       const b2 = $('#btob-save'); if (b2) { b2.disabled = false; b2.textContent = '保存する'; }
+    }
+  },
+  /* 注文希望：在庫を確かめてから「承る」か「お断り」を押してもらう */
+  async loadWishes() {
+    try {
+      const r = await api('btobWishes', { pass: this.pass() });
+      if (!this.D || !this.mine()) return;
+      this.D.wishes = r.orders || [];
+    } catch (e) {
+      if (!this.D || !this.mine()) return;
+      this.D.wishes = [];
+    }
+    const el = $('#btob-wish'); if (el) el.innerHTML = this.wishHtml();
+  },
+  wishHtml() {
+    const w = this.D.wishes;
+    if (w == null) return '<h3>ご注文希望</h3><p class="sm mut">読み込み中…</p>';
+    if (!w.length) return '<h3>ご注文希望</h3><p class="sm mut">いまお待ちのご注文はありません。</p>';
+    return '<h3>ご注文希望（' + w.length + '件）</h3><p class="sm mut">在庫を確かめて、「承る」か「お断り」を押してください。承ると、お客様に確認メールが届きます。</p>' +
+      w.map(o => `<div class="card" style="padding:10px;margin:8px 0" id="wish-${h(o.id)}">
+        <div class="row" style="align-items:center"><b class="grow">${h(o.name)} 様</b><span class="xs mut">${h(jdate(String(o.createdAt || '').slice(0, 10)))}</span></div>
+        <div class="sm" style="margin-top:4px">${(o.items || []).map(i => `${h(i.name)}　${gl(+i.g)}×${+i.count}`).join('<br>')}</div>
+        <div class="sm" style="margin-top:4px">合計 <b>${yen(o.total)}</b>（税込）</div>
+        ${o.note ? `<div class="xs mut" style="margin-top:4px">備考：${h(o.note)}</div>` : ''}
+        ${o.phone ? `<div class="xs mut">${h(o.phone)}</div>` : ''}
+        <div class="row wrapf" style="margin-top:8px">
+          <button class="btn sm pri" onclick="Btob.decide(${js(o.id)},true)">承る</button>
+          <button class="btn sm" onclick="Btob.decide(${js(o.id)},false)">お断り</button>
+        </div></div>`).join('');
+  },
+  async decide(id, accept) {
+    if (!confirm(accept ? 'このご注文を承ります。お客様に確認メールが届きます。よろしいですか？' : 'このご注文をお断りします。よろしいですか？')) return;
+    const el = $('#wish-' + id); if (el) el.style.opacity = '.5';
+    try {
+      const r = await api('btobDecide', { pass: this.pass(), id, accept });
+      if (!this.D || !this.mine()) return;
+      this.D.wishes = r.orders || [];
+      const w = $('#btob-wish'); if (w) w.innerHTML = this.wishHtml();
+      toast(accept ? '承りました' : 'お断りしました');
+    } catch (e) {
+      if (el) el.style.opacity = '';
+      toast(e.message, true);
     }
   },
   logout() {
