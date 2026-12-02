@@ -2239,7 +2239,8 @@ const Btob = {
     $('#app').innerHTML = brandBar('BtoB 価格') + '<div class="loading">読み込み中…</div>';
     try {
       const r = await api('btob', { pass: this.pass() });
-      this.D = { markup: +r.markup || 0, rows: (r.items || []).map(x => ({ name: x.name, price: x.price })), dirty: false };
+      /* markup は管理パスワードで入った人にだけ返ってくる。仕入れ先には販売価格を出さない */
+      this.D = { markup: r.markup == null ? null : +r.markup || 0, rows: (r.items || []).map(x => ({ name: x.name, price: x.price })), dirty: false };
       this.render();
     } catch (e) { ls.del('nk-btob-pass'); this.login(e.message); }
   },
@@ -2254,9 +2255,13 @@ const Btob = {
     </div></div>`;
   },
   doLogin() { ls.set('nk-btob-pass', $('#pw').value.trim()); this.init(); },
-  sell(p) { return markupPrice(+p || 0, this.D.markup); },
+  canSell() { return this.D.markup != null; },
+  sell(p) { return markupPrice(+p || 0, this.D.markup || 0); },
   /* 金額が空の部位も保存できる。お客様の画面には出ない */
-  sub(r) { return +r.price > 0 ? '販売価格 ' + yen(this.sell(r.price)) + '/kg（税抜）' : '金額がまだ入っていません（お客様には出ません）'; },
+  sub(r) {
+    if (!(+r.price > 0)) return '金額がまだ入っていません（お客様には出ません）';
+    return this.canSell() ? '販売価格 ' + yen(this.sell(r.price)) + '/kg（税抜）' : '';
+  },
   todoText() {
     const todo = this.D.rows.filter(r => String(r.name || '').trim() && !(+r.price > 0)).length;
     return todo ? '金額がまだの部位：' + todo + '件' : '';
@@ -2267,7 +2272,7 @@ const Btob = {
     <div class="wrap">
       <div class="card">
         <h3>仕切り価格（税抜・1kgあたり）</h3>
-        <p class="sm mut">部位名と仕切り価格を入れて「保存」を押してください。お客様が見るページには、ここに上乗せ率${D.markup}%を足した金額が出ます。<br>金額がまだ決まっていない部位は、名前だけでも保存できます（お客様の画面には出ません）。</p>
+        <p class="sm mut">部位名と仕切り価格を入れて「保存」を押してください。${this.canSell() ? 'お客様が見るページには、ここに上乗せ率' + D.markup + '%を足した金額が出ます。' : ''}<br>金額がまだ決まっていない部位は、名前だけでも保存できます（お客様の画面には出ません）。</p>
         <div id="btob-rows">${rows.length ? rows.map((r, i) => this.rowHtml(r, i)).join('') : '<p class="mut sm" id="btob-empty">まだ1件も入っていません。「＋部位を追加」から入れてください。</p>'}</div>
         <p><button class="btn block" onclick="Btob.add()">＋部位を追加</button></p>
         <p class="sm mut" id="btob-todo">${this.todoText()}</p>
@@ -2314,7 +2319,7 @@ const Btob = {
     try {
       const r = await api('btobSave', { pass: this.pass(), items });
       this.D.rows = (r.items || []).map(x => ({ name: x.name, price: x.price }));
-      this.D.markup = +r.markup || this.D.markup;
+      if (r.markup != null) this.D.markup = +r.markup || 0;
       this.D.dirty = false;
       toast('保存しました'); this.render();
     } catch (e) { toast(e.message, true); if (btn) { btn.disabled = false; btn.textContent = '保存する'; } }
