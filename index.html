@@ -1284,42 +1284,53 @@ function route() {
    以前はここが関係者向けの画面選択だったため、お客様が開くと
    管理画面のパスワードを求められて戸惑う原因になっていた。2026-11-23 */
 const HUB = {
-  oseibo: { id: 'e20261116061609', until: '2026-12-04' },   // お歳暮2026
-  net: 'NET-ONLINE',                                        // 通年のネット販売
+  oseibo: 'e20261116061609',                                // お歳暮2026
+  net: 'NET-ONLINE',                                        // 通年のネット販売（イベントを作った時だけ出る）
   leaf: 'https://nature-kobe.noisy-sea-fc4c.workers.dev/'   // お米・お野菜（飲食店向け）
 };
-function renderHub() {
-  const today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
-  const oseiboOn = today <= HUB.oseibo.until;
+/* トップに並べるもの。e があるものは、その販売会が実際にあって受付中の時だけ出す */
+const HUB_CARDS = [
+  { e: () => HUB.net,     t: 'お肉のご注文',          d: '但馬牛・神戸ビーフ。スライス・焼き肉・ステーキなど。' },
+  { e: () => HUB.oseibo,  t: 'お歳暮 2026',           d: 'ご予算から選べるお歳暮セット。全国送料込み・のし無料。', cls: 'hub gold', deadline: true },
+  { href: () => HUB.leaf, t: 'お米・お野菜',          d: '同じ堆肥で育てたお米と野菜。月末まとめてのご請求です。', tag: '飲食店の方' },
+  { e: () => NEGI_EVENT,  t: '岩津ねぎ',              d: '朝来市産・日本三大ねぎ。2L・Lサイズに選別した太物を3kgから。', tag: '冬だけ' },
+  { href: () => '?page=info', t: 'NATURE KOBEについて', d: 'いのちがつながる7つの循環、生産者のこと。' }
+];
+/* 受付中の販売会かどうかを見に行く。無い・締切済み・受付停止なら null */
+async function hubEvent(eid) {
+  try {
+    const r = await api('public', { e: eid });
+    const ev = (r && r.event) || null;
+    if (!ev || ev.open === false) return null;
+    const today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
+    if (ev.date && String(ev.date).slice(0, 10) < today) return null;
+    return ev;
+  } catch (err) { return null; }
+}
+function hubCardHtml(c, ev) {
+  const href = c.e ? '?e=' + encodeURIComponent(c.e()) : c.href();
+  const tag = c.tag || (c.deadline && ev && ev.date ? jdate(ev.date) + 'まで' : '');
+  return `<a class="${c.cls || 'hub'}" href="${h(href)}">
+      <div class="hub-t">${h(c.t)}${tag ? `<span class="tagx">${h(tag)}</span>` : ''}<span class="hub-ar">→</span></div>
+      <div class="hub-d">${h(c.d)}</div></a>`;
+}
+async function renderHub() {
   $('#app').innerHTML = `${DEMO ? '<div class="demo">プレビュー（デモデータ）</div>' : ''}
   <div class="brand"><div class="logo">NATURE <span>KOBE</span></div><div class="sub">但馬牛・神戸ビーフ</div></div>
   <div class="wrap">
     <p class="hub-lead">牛と土と作物がめぐる、神戸の食材。<br><span class="mut sm">但馬牛の堆肥を土に返し、その土で育った作物を食卓へお届けします。</span></p>
-
-    <a class="hub" href="?e=${encodeURIComponent(HUB.net)}">
-      <div class="hub-t">お肉のご注文<span class="hub-ar">→</span></div>
-      <div class="hub-d">但馬牛・神戸ビーフ。スライス・焼き肉・ステーキなど。</div></a>
-
-    ${oseiboOn ? `<a class="hub gold" href="?e=${encodeURIComponent(HUB.oseibo.id)}">
-      <div class="hub-t">お歳暮 2026<span class="tagx">${jdate(HUB.oseibo.until)}まで</span><span class="hub-ar">→</span></div>
-      <div class="hub-d">ご予算から選べるお歳暮セット。全国送料込み・のし無料。</div></a>` : ''}
-
-    <a class="hub" href="${HUB.leaf}">
-      <div class="hub-t">お米・お野菜<span class="tagx">飲食店の方</span><span class="hub-ar">→</span></div>
-      <div class="hub-d">同じ堆肥で育てたお米と野菜。月末まとめてのご請求です。</div></a>
-
-    <a class="hub" href="?e=${encodeURIComponent(NEGI_EVENT)}">
-      <div class="hub-t">岩津ねぎ<span class="tagx">冬だけ</span><span class="hub-ar">→</span></div>
-      <div class="hub-d">朝来市産・日本三大ねぎ。2L・Lサイズに選別した太物を3kgから。</div></a>
-
-    <a class="hub" href="?page=info">
-      <div class="hub-t">NATURE KOBEについて<span class="hub-ar">→</span></div>
-      <div class="hub-d">いのちがつながる7つの循環、生産者のこと。</div></a>
-
+    ${HUB_CARDS.map((c, i) => c.e ? `<div id="hub-${i}"></div>` : hubCardHtml(c)).join('\n    ')}
     <p class="hub-staff"><span class="mut sm">関係者の方：</span>
       <a href="#admin">管理画面</a>　<a href="#shop">精肉店の発送画面</a>
       ${DEMO ? '<br><span class="hint">デモのパスワード：管理 <b>demo</b>／精肉店 <b>demo-shop</b></span>' : ''}</p>
   </div>`;
+  /* 販売会のカードは、あるものだけ後から差し込む（無い時は何も出ない） */
+  await Promise.all(HUB_CARDS.map(async (c, i) => {
+    if (!c.e) return;
+    const slot = $('#hub-' + i); if (!slot) return;
+    const ev = DEMO ? { open: true } : await hubEvent(c.e());
+    if (ev) slot.outerHTML = hubCardHtml(c, ev); else slot.remove();
+  }));
 }
 window.addEventListener('hashchange', route);
 
