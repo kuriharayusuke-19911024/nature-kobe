@@ -44,6 +44,8 @@ body.net .wrap h1{color:#1b2d5c}
 .topbar .logo span{color:#d9bd7c}
 .topbar .ttl{font-size:13px;opacity:.85}
 .topbar .sp{flex:1}
+/* 緑の帯の中の白いボタンは、文字色も白を継いでしまい読めなくなるので戻す */
+.topbar .btn:not(.pri):not(.gold):not(.danger){color:var(--ink)}
 .tabs{display:flex;gap:4px;overflow-x:auto;padding:0 12px;max-width:1100px;margin:0 auto;scrollbar-width:none}
 .tabs button{background:none;border:0;color:#cfe0d6;padding:10px 12px;border-bottom:3px solid transparent;white-space:nowrap;font-size:14px}
 .tabs button.on{color:#fff;border-bottom-color:#d9bd7c;font-weight:700}
@@ -1277,6 +1279,7 @@ function route() {
   const hs = location.hash.slice(1);
   if (hs.startsWith('shop')) return Shop.init();
   if (hs.startsWith('admin')) return Admin.init();
+  if (hs.startsWith('btob')) return Btob.init();
   return renderHub();
 }
 /* ===== 入口ページ（パラメータなしで開いたとき）=====
@@ -1320,6 +1323,7 @@ async function renderHub() {
   <div class="wrap">
     <p class="hub-lead">牛と土と作物がめぐる、神戸の食材。<br><span class="mut sm">但馬牛の堆肥を土に返し、その土で育った作物を食卓へお届けします。</span></p>
     ${HUB_CARDS.map((c, i) => c.e ? `<div id="hub-${i}"></div>` : hubCardHtml(c)).join('\n    ')}
+    <p class="hub-staff"><span class="mut sm">飲食店・業務用の方：</span><a href="#btob">BtoBの方はこちら</a></p>
     <p class="hub-staff"><span class="mut sm">関係者の方：</span>
       <a href="#admin">管理画面</a>　<a href="#shop">精肉店の発送画面</a>
       ${DEMO ? '<br><span class="hint">デモのパスワード：管理 <b>demo</b>／精肉店 <b>demo-shop</b></span>' : ''}</p>
@@ -2215,6 +2219,112 @@ const Shop = {
       if (r.order.hasEmail && !r.order.shipMailSent) this.mail(id);
     } catch (e) { toast(e.message, true); }
   }
+};
+
+/* ===================================================================
+   BtoB（業務用）の価格ページ — #btob
+   梅本さんが部位ごとの「仕切り価格（税抜・円/kg）」を入れる画面。
+   お客様（飲食店）が見るページ ?e=BTOB には、上乗せ率を足した金額が出る。
+   管理画面とは別のパスワードで、注文・商品・設定は一切見えない。
+   2026-12-02 牛尾さんの依頼で作成
+   =================================================================== */
+const BTOB_EVENT = 'BTOB';
+const Btob = {
+  D: null,
+  pass() { return ls.get('nk-btob-pass') || ''; },
+  url() { return baseUrl() + '?e=' + BTOB_EVENT; },
+  async init() {
+    document.title = 'BtoB 価格｜NATURE KOBE';
+    if (!this.pass()) return this.login();
+    $('#app').innerHTML = brandBar('BtoB 価格') + '<div class="loading">読み込み中…</div>';
+    try {
+      const r = await api('btob', { pass: this.pass() });
+      this.D = { markup: +r.markup || 0, rows: (r.items || []).map(x => ({ name: x.name, price: x.price })), dirty: false };
+      this.render();
+    } catch (e) { ls.del('nk-btob-pass'); this.login(e.message); }
+  },
+  login(err) {
+    $('#app').innerHTML = brandBar('BtoB 価格') + `<div class="wrap" style="max-width:420px"><div class="card">
+      <h3>BtoB 価格の入力</h3>
+      <p class="sm mut">業務用（飲食店向け）の仕切り価格を入れる画面です。</p>
+      ${err ? `<div class="errbox">${h(err)}</div>` : ''}
+      <label class="f">パスワード</label>
+      <input class="in" id="pw" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')Btob.doLogin()">
+      <p><button class="btn pri block" onclick="Btob.doLogin()">ログイン</button></p>
+    </div></div>`;
+  },
+  doLogin() { ls.set('nk-btob-pass', $('#pw').value.trim()); this.init(); },
+  sell(p) { return markupPrice(+p || 0, this.D.markup); },
+  render() {
+    const D = this.D, rows = D.rows;
+    $('#app').innerHTML = brandBar('BtoB 価格', `<button class="btn sm" onclick="Btob.logout()">ログアウト</button>`) + `
+    <div class="wrap">
+      <div class="card">
+        <h3>仕切り価格（税抜・1kgあたり）</h3>
+        <p class="sm mut">部位名と仕切り価格を入れて「保存」を押してください。お客様が見るページには、ここに上乗せ率${D.markup}%を足した金額が出ます。</p>
+        <div id="btob-rows">${rows.length ? rows.map((r, i) => this.rowHtml(r, i)).join('') : '<p class="mut sm" id="btob-empty">まだ1件も入っていません。「＋部位を追加」から入れてください。</p>'}</div>
+        <p><button class="btn block" onclick="Btob.add()">＋部位を追加</button></p>
+        <p><button class="btn pri block" id="btob-save" onclick="Btob.save()">保存する</button></p>
+      </div>
+      <div class="card">
+        <h3>お客様にお渡しするページ</h3>
+        <p class="sm mut">このURLとQRを飲食店にお渡しください。上乗せ後の金額が出て、そのままご注文いただけます。</p>
+        <div class="urlbox">${h(this.url())}</div>
+        <div class="row wrapf" style="margin-top:8px">
+          <button class="btn sm" onclick="copy('${h(this.url())}','URLを')">URLをコピー</button>
+          <button class="btn sm" onclick="Btob.qr()">QRコード</button>
+          <a class="btn sm" href="${h(this.url())}" target="_blank" rel="noopener">お客様の画面を見る</a>
+        </div>
+      </div>
+    </div>`;
+  },
+  rowHtml(r, i) {
+    return `<div class="card" style="padding:10px;margin:8px 0" id="btob-r${i}">
+      <input class="in" placeholder="部位名（例）経産 サーロイン" value="${h(r.name)}" oninput="Btob.set(${i},'name',this.value)">
+      <div class="row" style="margin-top:6px;align-items:center">
+        <input class="in" style="max-width:140px" type="number" inputmode="numeric" min="0" step="10" placeholder="仕切り" value="${r.price || ''}" oninput="Btob.set(${i},'price',this.value)">
+        <span class="lb">円/kg（税抜）</span>
+        <span class="grow"></span>
+        <button class="btn sm" onclick="Btob.del(${i})">削除</button>
+      </div>
+      <div class="xs mut" id="btob-s${i}">${r.price ? '販売価格 ' + yen(this.sell(r.price)) + '/kg（税抜）' : ''}</div>
+    </div>`;
+  },
+  set(i, k, v) {
+    const r = this.D.rows[i]; if (!r) return;
+    r[k] = k === 'price' ? (+v || 0) : v;
+    this.D.dirty = true;
+    const el = $('#btob-s' + i); if (el) el.textContent = r.price ? '販売価格 ' + yen(this.sell(r.price)) + '/kg（税抜）' : '';
+  },
+  add() { this.D.rows.push({ name: '', price: 0 }); this.D.dirty = true; this.render(); },
+  del(i) { this.D.rows.splice(i, 1); this.D.dirty = true; this.render(); },
+  async save() {
+    const items = this.D.rows.map(r => ({ name: String(r.name || '').trim(), price: +r.price || 0 }));
+    const bad = items.filter(x => (x.name && !x.price) || (!x.name && x.price));
+    if (bad.length) return toast('部位名と金額の両方を入れてください', true);
+    const btn = $('#btob-save'); if (btn) { btn.disabled = true; btn.textContent = '保存中…'; }
+    try {
+      const r = await api('btobSave', { pass: this.pass(), items });
+      this.D.rows = (r.items || []).map(x => ({ name: x.name, price: x.price }));
+      this.D.markup = +r.markup || this.D.markup;
+      this.D.dirty = false;
+      toast('保存しました'); this.render();
+    } catch (e) { toast(e.message, true); if (btn) { btn.disabled = false; btn.textContent = '保存する'; } }
+  },
+  logout() { ls.del('nk-btob-pass'); this.D = null; this.login(); },
+  qr() {
+    const url = this.url();
+    openSheet(`<div class="hd"><button class="x" onclick="closeSheet()">✕</button><div class="t">QRコード</div></div><div class="bd" style="text-align:center">
+      <div class="card"><div class="logo serif" style="letter-spacing:.25em;color:var(--g);font-weight:700">NATURE KOBE</div><p class="b" style="margin:6px 0">業務用（BtoB）価格・ご注文</p><p class="sm">スマホで読み取って、そのままご注文いただけます</p>
+      <div class="qr" id="qrbox">QRを作成中…</div><div class="urlbox">${h(url)}</div></div>
+      <button class="btn" onclick="Btob.printQr()">QRを印刷・PDF</button></div>`);
+    const draw = () => { $('#qrbox').innerHTML = ''; new QRCode($('#qrbox'), { text: url, width: 240, height: 240, correctLevel: QRCode.CorrectLevel.M }); };
+    if (window.QRCode) return draw();
+    const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+    s.onload = draw; s.onerror = () => { $('#qrbox').textContent = 'QRを作成できませんでした（URLをコピーしてQR作成サービスをご利用ください）'; };
+    document.head.appendChild(s);
+  },
+  printQr() { $('#print').innerHTML = `<div style="text-align:center;font-family:'Noto Serif JP',serif;padding-top:30mm">${$('#sheet .bd .card').innerHTML}</div>`; setTimeout(() => window.print(), 50); }
 };
 
 route();
