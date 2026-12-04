@@ -547,31 +547,34 @@ const shipFreeEvent = eid => eid === OSEIBO_EVENT;
 const KANSAI_RX = /^(大阪府|兵庫県|京都府|滋賀県|奈良県|和歌山県)/;
 const REGION_SHIP = { [NEGI_EVENT]: { kansai: 1000, other: 1500 } };
 /* 業務用の送料（税抜）。うすなが牧場→NATURE KOBE の実費（100サイズ）を100円単位で切り上げた金額。2026-12-03 梅本さん提示 */
+/* 100サイズ／120サイズ（税抜）。うすなが牧場→NATURE KOBE の実費を100円単位で切り上げた金額。
+   2026-12-03 梅本さん提示。合計10kgを超えると120サイズ（加工して10kg以内なら100サイズに納まる） */
 const SHIP_ZONES = [
-  { key: '関西',   fee: 1200, zip: [[520, 679]],                        rx: /(大阪府|兵庫県|京都府|滋賀県|奈良県|和歌山県)/ },
-  { key: '東海',   fee: 1400, zip: [[410, 519]],                        rx: /(岐阜県|静岡県|愛知県|三重県)/ },
-  { key: '中国',   fee: 1400, zip: [[680, 759]],                        rx: /(鳥取県|島根県|岡山県|広島県|山口県)/ },
-  { key: '四国',   fee: 1400, zip: [[760, 799]],                        rx: /(徳島県|香川県|愛媛県|高知県)/ },
-  { key: '北陸',   fee: 1400, zip: [[910, 939]],                        rx: /(富山県|石川県|福井県)/ },   /* 暫定：実費表に区分なし。東海と同額 */
-  { key: '関東',   fee: 1600, zip: [[100, 379], [400, 409]],            rx: /(茨城県|栃木県|群馬県|埼玉県|千葉県|東京都|神奈川県|山梨県)/ },
-  { key: '信越',   fee: 1600, zip: [[380, 399], [940, 959]],            rx: /(新潟県|長野県)/ },       /* 暫定：実費表に区分なし。関東と同額 */
-  { key: '北九州', fee: 1600, zip: [[800, 859], [870, 879]],            rx: /(福岡県|佐賀県|長崎県|大分県)/ },
-  { key: '南九州', fee: 1600, zip: [[860, 869], [880, 899]],            rx: /(熊本県|宮崎県|鹿児島県)/ },
-  { key: '南東北', fee: 1800, zip: [[960, 999]],                        rx: /(宮城県|山形県|福島県)/ },
-  { key: '北東北', fee: 2000, zip: [[10, 39]],                          rx: /(青森県|秋田県|岩手県)/ },
-  { key: '北海道', fee: 2400, zip: [[0, 9], [40, 99]],                  rx: /(北海道)/ },
-  { key: '沖縄',   fee: 2400, zip: [[900, 909]],                        rx: /(沖縄県)/ }               /* 暫定：実費表に区分なし。北海道と同額。梅本さんに確認待ち */
+  { key: '関西',   s100: 1200, s120: 1700, zip: [[520, 679]],                        rx: /(大阪府|兵庫県|京都府|滋賀県|奈良県|和歌山県)/ },
+  { key: '北陸',   s100: 1400, s120: 2100, zip: [[910, 939]],                        rx: /(富山県|石川県|福井県)/ },
+  { key: '東海',   s100: 1400, s120: 2100, zip: [[410, 519]],                        rx: /(岐阜県|静岡県|愛知県|三重県)/ },
+  { key: '中国',   s100: 1400, s120: 2100, zip: [[680, 759]],                        rx: /(鳥取県|島根県|岡山県|広島県|山口県)/ },
+  { key: '四国',   s100: 1400, s120: 2100, zip: [[760, 799]],                        rx: /(徳島県|香川県|愛媛県|高知県)/ },
+  { key: '信越',   s100: 1500, s120: 2300, zip: [[380, 399], [940, 959]],            rx: /(新潟県|長野県)/ },
+  { key: '関東',   s100: 1600, s120: 2600, zip: [[100, 379], [400, 409]],            rx: /(茨城県|栃木県|群馬県|埼玉県|千葉県|東京都|神奈川県|山梨県)/ },
+  { key: '北九州', s100: 1600, s120: 2400, zip: [[800, 859], [870, 879]],            rx: /(福岡県|佐賀県|長崎県|大分県)/ },
+  { key: '南九州', s100: 1600, s120: 2600, zip: [[860, 869], [880, 899]],            rx: /(熊本県|宮崎県|鹿児島県)/ },
+  { key: '南東北', s100: 1800, s120: 2800, zip: [[960, 999]],                        rx: /(宮城県|山形県|福島県)/ },
+  { key: '北東北', s100: 2000, s120: 3000, zip: [[10, 39]],                          rx: /(青森県|秋田県|岩手県)/ },
+  { key: '北海道', s100: 2400, s120: 3400, zip: [[0, 9], [40, 99]],                  rx: /(北海道)/ },
+  { key: '沖縄',   s100: 2400, s120: 3400, zip: [[900, 909]],                        rx: /(沖縄県)/ }               /* 暫定：実費表に区分なし。北海道と同額。梅本さんに確認待ち */
 ];
-const SHIP_DEFAULT = 1600; /* 住所がまだ読み取れないとき */
+const SIZE120_G = 10000; /* これを超えたら120サイズ */
+const SHIP_DEFAULT = { s100: 1600, s120: 2600 }; /* 住所がまだ読み取れないとき（関東と同額） */
 function shipZone(zip, addr) {
   const n = String(zip || '').replace(/[^0-9]/g, '');
   if (n.length >= 3) { const k = +n.slice(0, 3); const z = SHIP_ZONES.find(x => x.zip.some(r => k >= r[0] && k <= r[1])); if (z) return z; }
   const a = String(addr || '').trim();
   return SHIP_ZONES.find(x => x.rx.test(a)) || null;
 }
-const areaShip = (zip, addr) => { const z = shipZone(zip, addr); return z ? z.fee : SHIP_DEFAULT; };
-const regionShip = (eid, addr, zip) => {
-  if (isBtobEvent(eid)) return areaShip(zip, addr);
+const areaShip = (zip, addr, g) => { const z = shipZone(zip, addr) || SHIP_DEFAULT; return (+g || 0) > SIZE120_G ? z.s120 : z.s100; };
+const regionShip = (eid, addr, zip, g) => {
+  if (isBtobEvent(eid)) return areaShip(zip, addr, g);
   const t = REGION_SHIP[eid]; if (!t) return null;
   return KANSAI_RX.test(String(addr || '').trim()) ? t.kansai : t.other;
 };
@@ -1408,12 +1411,14 @@ const Customer = {
   totals() {
     const S = this.C.S, its = this.items();
     const sub = its.reduce((a, b) => a + b.amount, 0), rate = +S.taxRate || 10, srate = +S.shipTaxRate || 10;
-    const f = this.C.info, rs = regionShip(this.C.eid, f.shipOn ? f.shipAddress : f.address, f.shipOn ? f.shipZip : f.zip);
+    const f = this.C.info, totalG = its.reduce((a, b) => a + (+b.g || 0) * (+b.count || 0), 0);
+    const rs = regionShip(this.C.eid, f.shipOn ? f.shipAddress : f.address, f.shipOn ? f.shipZip : f.zip, totalG);
     /* お歳暮は送料込み。岩津ねぎは地域別。商品が0点のときは送料も0にする（選ぶ前に送料だけ出ていた） */
     const ship = (!its.length || shipFreeEvent(this.C.eid)) ? 0 : (rs != null ? rs : (+S.shippingFee || 0));
     const taxFood = Math.floor(sub * rate / 100), taxShip = Math.floor(ship * srate / 100), tax = taxFood + taxShip;
     const zone = isBtobEvent(this.C.eid) ? shipZone(f.shipOn ? f.shipZip : f.zip, f.shipOn ? f.shipAddress : f.address) : null;
-    return { sub, ship, rate, srate, taxFood, taxShip, tax, total: sub + ship + tax, count: its.length, variable: its.some(i => i.p.variable), zone: zone ? zone.key : '' };
+    const zoneLabel = zone ? zone.key + (totalG > SIZE120_G ? '・120サイズ' : '') : '';
+    return { sub, ship, rate, srate, taxFood, taxShip, tax, total: sub + ship + tax, count: its.length, variable: its.some(i => i.p.variable), zone: zoneLabel };
   },
   render() { this._render(); I18N.apply(); },
   _render() {
@@ -1454,7 +1459,7 @@ const Customer = {
     return `<p class="sm mut" style="margin:12px 0 0">量（g）と個数を入れると金額が自動で計算されます。表示価格は<b>税抜・1kgあたり</b>です。<br>量は<b>g単位で自由に</b>ご指定いただけます（例：1000g＝1kg、80g×12人分）。</p>
       <div class="card" style="background:var(--goldl);border-color:#e6d3a8;margin-top:10px"><div class="sm">ご注文はいったん<b>ご注文希望</b>としてお預かりします。<br>在庫を確認のうえ、お受けできるかをご連絡いたします。</div></div>` +
       cats.map(cat => `<div class="cat"><h3>${h(cat)}</h3>${C.products.filter(p => p.cat === cat).map(p => this.prodHtml(p)).join('')}</div>`).join('') +
-      `<p class="xs mut">${Customer.sellerLine()}<br>※送料はお届け先の地域で決まります（関西 ${yen(1200)}／東海・中国・四国・北陸 ${yen(1400)}／関東・信越・九州 ${yen(1600)}／南東北 ${yen(1800)}／北東北 ${yen(2000)}／北海道・沖縄 ${yen(2400)}、いずれも税抜）。ご住所を入れると確定します。<br>※${h(C.S.deliveryNote || '')}</p>`;
+      `<p class="xs mut">${Customer.sellerLine()}<br>※送料はお届け先の地域で決まります（関西 ${yen(1200)}／北陸・東海・中国・四国 ${yen(1400)}／信越 ${yen(1500)}／関東・九州 ${yen(1600)}／南東北 ${yen(1800)}／北東北 ${yen(2000)}／北海道・沖縄 ${yen(2400)}、いずれも税抜）。ご住所を入れると確定します。<br>※お肉の合計が10kgを超えると箱が大きくなり、送料が上がります。<br>※${h(C.S.deliveryNote || '')}</p>`;
   },
   /* 岩津ねぎ：3kg単位で選ぶだけ。送料は住所で決まるので、ここでは目安だけ出す */
   renderNegi() {
