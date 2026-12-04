@@ -586,6 +586,11 @@ const isBtobEvent = eid => eid === 'BTOB';
    年内は冷凍発送で指定日可能（碓永さん 2026-11-16） */
 const OSEIBO_HOPE_MAX = '2026-12-31';
 const hopeMin = () => new Date(Date.now() + 7 * 864e5 + 9 * 36e5).toISOString().slice(0, 10);
+/* 業務用は在庫確認のうえ手配するので、最短3日後から選べるようにする */
+const btobHopeMin = () => new Date(Date.now() + 3 * 864e5 + 9 * 36e5).toISOString().slice(0, 10);
+const HOPE_TAG = '【ご希望の納品日】';
+/* 備考の先頭に入れた納品日を取り出す */
+const hopeOf = note => { const m = String(note || '').match(/【ご希望の納品日】([^\n]*)/); return m ? m[1].trim() : ''; };
 const setOf = p => (p && (OSEIBO_BY_NAME[(p.cat || '') + ' ' + (p.name || '')] || OSEIBO_BY_NAME[p.name || ''])) || null;
 // 販売会の追加商品の入力欄（名前:税抜単価:原価 のカンマ区切り）⇄ データ
 function parseExtras(s){
@@ -1583,7 +1588,7 @@ const Customer = {
         ${inp('shipAddress', 'お届け先のご住所')}` : '<p class="hint" style="margin:0">上のご住所にお届けします</p>'}
     </div>
     <div class="card"><h3>ご希望の保存状態<span class="req" style="font-size:11px;color:#fff;background:var(--red);padding:0 6px;border-radius:4px;margin-left:6px;vertical-align:2px">必須</span></h3>${roomTempEvent(this.C.eid) ? '<p class="hint" style="margin:0" data-i18n="roomTemp"><b>常温</b>でのお届けとなります。</p>' : this.frozenOnly() ? '<p class="hint" style="margin:0" data-i18n="frozenOnly"><b>冷凍</b>でのお届けとなります。</p>' : radio('storage', [['冷凍', '冷凍'], ['冷蔵', '冷蔵']])}</div>
-    <div class="card"><h3>お支払い方法<span class="req" style="font-size:11px;color:#fff;background:var(--red);padding:0 6px;border-radius:4px;margin-left:6px;vertical-align:2px">必須</span></h3>${this.bankOnly() ? '<p class="hint" style="margin:0" data-i18n="netPay"><b>銀行振込のみ</b>です。ご注文後に振込先をご案内します。ご注文から7日以内にお振込みください。</p>' : radio('payment', [['現金', '現金'], ['振込', '銀行振込']]) + '\n      <p class="hint">現金はこの場でスタッフにお支払いください。お支払いを確認後、領収書をメールでお送りします。</p><p class="hint">銀行振込を選んだ場合は、ご注文後に振込先をメールでご案内します。ご注文から7日以内にお振込みください。期限を過ぎた場合はキャンセル扱いとさせていただきます。</p>'}</div>
+    <div class="card"><h3>お支払い方法<span class="req" style="font-size:11px;color:#fff;background:var(--red);padding:0 6px;border-radius:4px;margin-left:6px;vertical-align:2px">必須</span></h3>${isBtobEvent(this.C.eid) ? '<p class="hint" style="margin:0"><b>後払い（銀行振込）</b>です。発送後に、加工後の実重量で確定した金額をご請求します。</p>' : this.bankOnly() ? '<p class="hint" style="margin:0" data-i18n="netPay"><b>銀行振込のみ</b>です。ご注文後に振込先をご案内します。ご注文から7日以内にお振込みください。</p>' : radio('payment', [['現金', '現金'], ['振込', '銀行振込']]) + '\n      <p class="hint">現金はこの場でスタッフにお支払いください。お支払いを確認後、領収書をメールでお送りします。</p><p class="hint">銀行振込を選んだ場合は、ご注文後に振込先をメールでご案内します。ご注文から7日以内にお振込みください。期限を過ぎた場合はキャンセル扱いとさせていただきます。</p>'}</div>
     ${shipFreeEvent(this.C.eid) ? `<div class="card"><h3>のし<span class="opt" style="margin-left:6px">無料</span></h3>
       <label class="tog"><input type="checkbox" ${f.noshi ? 'checked' : ''} onchange="Customer.setRe('noshi',this.checked)">のしを付ける</label>
       ${f.noshi ? `<label class="f">表書き</label><select class="in" onchange="Customer.set('noshiType',this.value)">${['御歳暮', '御年賀', '寒中御見舞', '御礼'].map(t => `<option ${f.noshiType === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
@@ -1592,6 +1597,9 @@ const Customer = {
     <div class="card"><h3>お届け希望日<span class="opt" style="margin-left:6px">任意</span></h3>
       <input class="in" type="date" min="${h(hopeMin())}" max="${h(OSEIBO_HOPE_MAX)}" value="${h(f.hopeDate)}" onchange="Customer.set('hopeDate',this.value)">
       <p class="hint" style="margin:8px 0 0">ご指定がなければ、準備が整い次第お送りします。</p></div>` : ''}
+    ${isBtobEvent(this.C.eid) ? `<div class="card"><h3>ご希望の納品日<span class="opt" style="margin-left:6px">任意</span></h3>
+      <input class="in" type="date" min="${h(btobHopeMin())}" value="${h(f.hopeDate)}" onchange="Customer.set('hopeDate',this.value)">
+      <p class="hint" style="margin:8px 0 0">在庫を確認のうえ、お届けできる日をご連絡します。</p></div>` : ''}
     <div class="card"><h3>領収書</h3>
       <label class="tog"><input type="checkbox" ${f.receipt ? 'checked' : ''} onchange="Customer.setRe('receipt',this.checked)">領収書が必要</label>
       ${f.receipt ? `<label class="f">宛名<span class="opt">空欄ならお名前で発行します</span></label><input class="in" placeholder="例）株式会社〇〇" value="${h(f.receiptTo)}" oninput="Customer.set('receiptTo',this.value)">` : ''}
@@ -1636,6 +1644,7 @@ const Customer = {
       <dt>ご住所</dt><dd>〒${h(f.zip)}<br>${h(f.address)}</dd>
       <dt>お届け先</dt><dd>${f.shipOn ? `${h(f.shipName)} 様<br>〒${h(f.shipZip)} ${h(f.shipAddress)}${f.shipPhone ? '<br>' + h(f.shipPhone) : ''}` : 'ご住所と同じ'}</dd>
       ${shipFreeEvent(C.eid) ? `<dt>のし</dt><dd>${f.noshi ? h(f.noshiType) + '／' + h(f.noshiName || f.name) : '付けない'}</dd><dt>お届け希望日</dt><dd>${f.hopeDate ? h(jdate(f.hopeDate)) : '指定なし'}</dd>` : ''}
+      ${isBtobEvent(C.eid) ? `<dt>ご希望の納品日</dt><dd>${f.hopeDate ? h(jdate(f.hopeDate)) : '指定なし'}</dd>` : ''}
       <dt>保存状態</dt><dd>${h(f.storage)}</dd><dt>お支払い</dt><dd>${this.bankOnly() ? '銀行振込（ご注文後にご案内する口座へお振込み）' : h(payLabel(f.payment)) + '（この場でお支払い）'}</dd>
       <dt>領収書</dt><dd>${f.receipt ? '必要（宛名：' + h(f.receiptTo || f.name) + ' 様）' : '不要'}</dd>
       ${f.note ? `<dt>備考</dt><dd>${h(f.note)}</dd>` : ''}</dl>
@@ -1660,6 +1669,12 @@ const Customer = {
   /* のし・お届け希望日は備考の先頭に入れて、管理画面と碓永さんへの発注通知に流す */
   noteWithGift() {
     const f = this.C.info;
+    if (isBtobEvent(this.C.eid)) {
+      const l = [];
+      if (f.hopeDate) l.push(HOPE_TAG + jdate(f.hopeDate));
+      if (f.note) l.push(f.note);
+      return l.join('\n');
+    }
     if (!shipFreeEvent(this.C.eid)) return f.note;
     const l = [];
     if (f.noshi) l.push('【のし】' + f.noshiType + '／' + (f.noshiName || f.name));
@@ -1693,7 +1708,8 @@ const Customer = {
       <p style="font-size:22px;font-weight:700;margin:12px 0 0">${yen(o.total)} <span class="sm mut">（税込）</span></p></div>
       ${isBtobEvent(C.eid) ? '' : payCard}
       ${isBtobEvent(C.eid)
-        ? `<div class="card"><p style="margin:0">ただいま在庫を確認しております。<br>お受けできるかが決まりしだい、<b>${h(o.email)}</b> へご連絡いたします。<br class="sm">この時点ではまだ確定ではございませんので、あらかじめご了承ください。</p></div>`
+        ? `<div class="card"><p style="margin:0">ただいま在庫を確認しております。<br>お受けできるかが決まりしだい、<b>${h(o.email)}</b> へご連絡いたします。<br class="sm">この時点ではまだ確定ではございませんので、あらかじめご了承ください。</p>
+          <p class="sm mut" style="margin:10px 0 0">お支払いは<b>後払い</b>です。発送後に、加工後の実重量で確定した金額をご請求いたします。表示の金額はご注文時点の目安です。</p></div>`
         : `<div class="card"><p style="margin:0" data-i18n="doneMail">ご注文の確認メールを <b data-v>${h(o.email)}</b> にお送りします。<br>${h(C.S.deliveryNote || '')}発送の際は伝票番号をメールでお知らせします。</p></div>`}
       ${shipFreeEvent(C.eid) || (o.shipTo && o.shipTo.on) ? `<div class="card"><h3>続けて別の方に贈る</h3>
         <p class="sm" style="margin:0 0 10px" data-i18n="againNote">お届け先が複数ある場合は、下のボタンから続けてご注文いただけます。<br><b>お名前・ご連絡先の入力は不要です</b>（お届け先だけご入力ください）。</p>
@@ -2437,27 +2453,40 @@ const Btob = {
     const w = this.D.wishes;
     if (w == null) return '<h3>ご注文希望</h3><p class="sm mut">読み込み中…</p>';
     if (!w.length) return '<h3>ご注文希望</h3><p class="sm mut">いまお待ちのご注文はありません。</p>';
-    return '<h3>ご注文希望（' + w.length + '件）</h3><p class="sm mut">在庫を確かめて、「承る」か「お断り」を押してください。承ると、お客様に確認メールが届きます。</p>' +
-      w.map(o => `<div class="card" style="padding:10px;margin:8px 0" id="wish-${h(o.id)}">
+    return '<h3>ご注文希望（' + w.length + '件）</h3><p class="sm mut">ご用意できる部位にチェックを入れて「この内容で承る」を押してください。チェックを外した部位は、今回はご用意できなかったものとしてお客様にお伝えします。</p>' +
+      w.map(o => {
+        const hope = hopeOf(o.note);
+        const memo = String(o.note || '').replace(/【ご希望の納品日】[^\n]*\n?/, '').trim();
+        return `<div class="card" style="padding:10px;margin:8px 0" id="wish-${h(o.id)}">
         <div class="row" style="align-items:center"><b class="grow">${h(o.name)} 様</b><span class="xs mut">${h(jdate(String(o.createdAt || '').slice(0, 10)))}</span></div>
-        <div class="sm" style="margin-top:4px">${(o.items || []).map(i => `${h(i.name)}　${gl(+i.g)}×${+i.count}`).join('<br>')}</div>
-        <div class="sm" style="margin-top:4px">合計 <b>${yen(o.total)}</b>（税込）</div>
-        ${o.note ? `<div class="xs mut" style="margin-top:4px">備考：${h(o.note)}</div>` : ''}
+        ${hope ? `<div class="sm" style="margin-top:4px"><span class="stag">ご希望の納品日 ${h(hope)}</span></div>` : ''}
+        <div style="margin-top:6px">${(o.items || []).map((i, k) => `<label class="chk" style="display:flex;gap:8px;padding:3px 0"><input type="checkbox" checked data-wish="${h(o.id)}" value="${k}"><span>${h(i.name)}　${gl(+i.g)}×${+i.count}</span></label>`).join('')}</div>
+        <div class="sm" style="margin-top:4px">ご注文時の合計 <b>${yen(o.total)}</b>（税込）<span class="xs mut">※実重量で確定します</span></div>
+        ${memo ? `<div class="xs mut" style="margin-top:4px">備考：${h(memo)}</div>` : ''}
         ${o.phone ? `<div class="xs mut">${h(o.phone)}</div>` : ''}
         <div class="row wrapf" style="margin-top:8px">
-          <button class="btn sm pri" onclick="Btob.decide(${js(o.id)},true)">承る</button>
-          <button class="btn sm" onclick="Btob.decide(${js(o.id)},false)">お断り</button>
-        </div></div>`).join('');
+          <button class="btn sm pri" onclick="Btob.decide(${js(o.id)},true)">この内容で承る</button>
+          <button class="btn sm" onclick="Btob.decide(${js(o.id)},false)">すべてお断り</button>
+        </div></div>`;
+      }).join('');
   },
   async decide(id, accept) {
-    if (!confirm(accept ? 'このご注文を承ります。お客様に確認メールが届きます。よろしいですか？' : 'このご注文をお断りします。よろしいですか？')) return;
+    const boxes = [...document.querySelectorAll(`input[type=checkbox][data-wish="${CSS.escape(id)}"]`)];
+    const keep = boxes.filter(b => b.checked).map(b => +b.value);
+    if (accept && !keep.length) return toast('ご用意できる部位にチェックを入れてください', true);
+    const dropped = boxes.length - keep.length;
+    const msg = !accept ? 'このご注文をすべてお断りします。よろしいですか？'
+      : dropped ? dropped + '件はご用意できないものとして、残りを承ります。お客様に確認メールが届きます。よろしいですか？'
+        : 'このご注文を承ります。お客様に確認メールが届きます。よろしいですか？';
+    if (!confirm(msg)) return;
     const el = $('#wish-' + id); if (el) el.style.opacity = '.5';
     try {
-      const r = await api('btobDecide', { pass: this.pass(), id, accept });
+      const r = await api('btobDecide', { pass: this.pass(), id, accept, keep });
       if (!this.D || !this.mine()) return;
       this.D.wishes = r.orders || [];
       const w = $('#btob-wish'); if (w) w.innerHTML = this.wishHtml();
       toast(accept ? '承りました' : 'お断りしました');
+      if (this.D.wishes && !this.D.wishes.length) { /* 残りなし */ }
     } catch (e) {
       if (el) el.style.opacity = '';
       toast(e.message, true);
