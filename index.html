@@ -554,19 +554,19 @@ const REGION_SHIP = { [NEGI_EVENT]: { kansai: 1000, other: 1500 } };
 /* 100サイズ／120サイズ（税抜）。うすなが牧場→NATURE KOBE の実費を100円単位で切り上げた金額。
    2026-12-03 梅本さん提示。合計10kgを超えると120サイズ（加工して10kg以内なら100サイズに納まる） */
 const SHIP_ZONES = [
-  { key: '関西',   s100: 1200, s120: 1700, zip: [[520, 679]],                        rx: /(大阪府|兵庫県|京都府|滋賀県|奈良県|和歌山県)/ },
-  { key: '北陸',   s100: 1400, s120: 2100, zip: [[910, 939]],                        rx: /(富山県|石川県|福井県)/ },
-  { key: '東海',   s100: 1400, s120: 2100, zip: [[410, 519]],                        rx: /(岐阜県|静岡県|愛知県|三重県)/ },
-  { key: '中国',   s100: 1400, s120: 2100, zip: [[680, 759]],                        rx: /(鳥取県|島根県|岡山県|広島県|山口県)/ },
-  { key: '四国',   s100: 1400, s120: 2100, zip: [[760, 799]],                        rx: /(徳島県|香川県|愛媛県|高知県)/ },
-  { key: '信越',   s100: 1500, s120: 2300, zip: [[380, 399], [940, 959]],            rx: /(新潟県|長野県)/ },
-  { key: '関東',   s100: 1600, s120: 2600, zip: [[100, 379], [400, 409]],            rx: /(茨城県|栃木県|群馬県|埼玉県|千葉県|東京都|神奈川県|山梨県)/ },
-  { key: '北九州', s100: 1600, s120: 2400, zip: [[800, 859], [870, 879]],            rx: /(福岡県|佐賀県|長崎県|大分県)/ },
-  { key: '南九州', s100: 1600, s120: 2600, zip: [[860, 869], [880, 899]],            rx: /(熊本県|宮崎県|鹿児島県)/ },
-  { key: '南東北', s100: 1800, s120: 2800, zip: [[960, 999]],                        rx: /(宮城県|山形県|福島県)/ },
-  { key: '北東北', s100: 2000, s120: 3000, zip: [[10, 39]],                          rx: /(青森県|秋田県|岩手県)/ },
-  { key: '北海道', s100: 2400, s120: 3400, zip: [[0, 9], [40, 99]],                  rx: /(北海道)/ },
-  { key: '沖縄',   s100: 2400, s120: 3400, zip: [[900, 909]],                        rx: /(沖縄県)/ }               /* 暫定：実費表に区分なし。北海道と同額。梅本さんに確認待ち */
+  { key: '関西',   s100: 1200, s120: 1700, c100: 1150, c120: 1670, zip: [[520, 679]],                        rx: /(大阪府|兵庫県|京都府|滋賀県|奈良県|和歌山県)/ },
+  { key: '北陸',   s100: 1400, s120: 2100, c100: 1350, c120: 2040, zip: [[910, 939]],                        rx: /(富山県|石川県|福井県)/ },
+  { key: '東海',   s100: 1400, s120: 2100, c100: 1340, c120: 2030, zip: [[410, 519]],                        rx: /(岐阜県|静岡県|愛知県|三重県)/ },
+  { key: '中国',   s100: 1400, s120: 2100, c100: 1380, c120: 2100, zip: [[680, 759]],                        rx: /(鳥取県|島根県|岡山県|広島県|山口県)/ },
+  { key: '四国',   s100: 1400, s120: 2100, c100: 1330, c120: 2010, zip: [[760, 799]],                        rx: /(徳島県|香川県|愛媛県|高知県)/ },
+  { key: '信越',   s100: 1500, s120: 2300, c100: 1470, c120: 2290, zip: [[380, 399], [940, 959]],            rx: /(新潟県|長野県)/ },
+  { key: '関東',   s100: 1600, s120: 2600, c100: 1590, c120: 2530, zip: [[100, 379], [400, 409]],            rx: /(茨城県|栃木県|群馬県|埼玉県|千葉県|東京都|神奈川県|山梨県)/ },
+  { key: '北九州', s100: 1600, s120: 2400, c100: 1510, c120: 2380, zip: [[800, 859], [870, 879]],            rx: /(福岡県|佐賀県|長崎県|大分県)/ },
+  { key: '南九州', s100: 1600, s120: 2600, c100: 1590, c120: 2590, zip: [[860, 869], [880, 899]],            rx: /(熊本県|宮崎県|鹿児島県)/ },
+  { key: '南東北', s100: 1800, s120: 2800, c100: 1780, c120: 2760, zip: [[960, 999]],                        rx: /(宮城県|山形県|福島県)/ },
+  { key: '北東北', s100: 2000, s120: 3000, c100: 1930, c120: 2927, zip: [[10, 39]],                          rx: /(青森県|秋田県|岩手県)/ },
+  { key: '北海道', s100: 2400, s120: 3400, c100: 2380, c120: 3354, zip: [[0, 9], [40, 99]],                  rx: /(北海道)/ },
+  { key: '沖縄',   s100: 2400, s120: 3400, c100: 2380, c120: 3354, zip: [[900, 909]],                        rx: /(沖縄県)/ }               /* 暫定：実費表に区分なし。北海道と同額。梅本さんに確認待ち */
 ];
 const SIZE120_G = 10000; /* これを超えたら120サイズ */
 const SHIP_DEFAULT = { s100: 1600, s120: 2600 }; /* 住所がまだ読み取れないとき（関東と同額） */
@@ -577,6 +577,10 @@ function shipZone(zip, addr) {
   return SHIP_ZONES.find(x => x.rx.test(a)) || null;
 }
 const areaShip = (zip, addr, g) => { const z = shipZone(zip, addr) || SHIP_DEFAULT; return (+g || 0) > SIZE120_G ? z.s120 : z.s100; };
+/* うすなが牧場→NATURE KOBE の送料の実費（切り上げる前の金額）。仕入の請求書に使う */
+const areaShipCost = (zip, addr, g) => { const z = shipZone(zip, addr); if (!z) return 0; return (+g || 0) > SIZE120_G ? (z.c120 || 0) : (z.c100 || 0); };
+/* 注文1件の重さ（実重量が入っていればそれ） */
+const orderGrams = o => (o.items || []).reduce((a, i) => a + (+i.aG > 0 ? +i.aG : (+i.g || 0) * (+i.count || 0)), 0);
 const regionShip = (eid, addr, zip, g) => {
   if (isBtobEvent(eid)) return areaShip(zip, addr, g);
   const t = REGION_SHIP[eid]; if (!t) return null;
@@ -605,6 +609,12 @@ function parseExtras(s){
   }).filter(x => x.name);
 }
 function extrasText(list){ return (list || []).map(x => `${x.name}:${x.price}:${x.cost || 0}`).join(','); }
+/* 商品名（区分＋名前）から仕切り価格を引く。分からなければ null */
+function costOfName(eventId, name){
+  const t = COST_BY_EVENT[eventId] || COST_PER_KG;
+  const v = t[name];
+  return v == null || v === '' || isNaN(v) ? null : +v;
+}
 // 注文ひとつの原価（円）と、原価が不明な商品の有無
 function orderCostOf(o){
   let cost = 0, unknown = false;
@@ -1824,7 +1834,63 @@ const Admin = {
     return `<div class="filters">${this.evSelect(A.ev, "Admin.A.ev=this.value;Admin.render()", true)}<input type="search" placeholder="名前・電話・番号で検索" value="${h(A.q)}" oninput="Admin.A.q=this.value;Admin.refreshList()" style="flex:1;min-width:180px"></div>
       ${invBar}<div class="stats"><div class="stat"><div class="l">注文数</div><div class="v">${base.length}件</div></div><div class="stat"><div class="l">税抜合計</div><div class="v num">${yen(sum('subtotal'))}</div></div><div class="stat"><div class="l">税込合計</div><div class="v num">${yen(sum('total'))}</div></div><div class="stat"><div class="l">未入金</div><div class="v num" style="color:var(--red)">${yen(unpaid)}</div></div>${gifts.length ? `<div class="stat"><div class="l">自社贈答（原価）</div><div class="v num" style="color:var(--mut)">${gifts.length}件 ${yen(giftCost)}</div></div>` : ''}${sum('back') ? `<div class="stat"><div class="l">販売店バック（税抜）</div><div class="v num" style="color:var(--amb)">${yen(sum('back'))}</div></div><div class="stat"><div class="l">手元に残る額（税抜）</div><div class="v num">${yen(sum('subtotal') - sum('back'))}</div></div>` : ''}<div class="stat"><div class="l">原価（卸値×重量・概算）</div><div class="v num">${yen(costTotal)}</div></div>${shipCost ? `<div class="stat"><div class="l">送料の原価（概算）</div><div class="v num">${yen(shipCost)}</div></div>` : ''}<div class="stat"><div class="l">粗利（税抜・概算）</div><div class="v num" style="color:${gross < 0 ? 'var(--red)' : 'inherit'}">${yen(gross)}</div></div>${costUnknown ? `<div class="stat" style="grid-column:1/-1"><div class="l" style="color:var(--amb)">※原価が不明な商品があるため、粗利は実際より多く出ています（${costUnknownCount}件）</div></div>` : ''}</div>
       <div class="chips">${chips.map(c => `<button class="${A.st === c ? 'on' : ''}" onclick="Admin.A.st='${c}';Admin.render()">${c === 'all' ? 'すべて' : c === 'メール未' ? '確認メール未送信' : c} ${cnt(c)}</button>`).join('')}</div>
+      ${this.billCard(base)}
       <div class="olist" id="olist">${this.cards(list)}</div>`;
+  },
+  /* ---- お客様へのご請求（発送済み分をイベントごとにまとめる） ---- */
+  billList(base) { return (base || []).filter(o => o.status === '発送済' && !isGift(o)).sort((a, b) => a.id < b.id ? -1 : 1); },
+  billCard(base) {
+    const list = this.billList(base);
+    if (!list.length) return '';
+    const sub = list.reduce((a, o) => a + (+o.subtotal || 0), 0);
+    const ship = list.reduce((a, o) => a + (+o.shipping || 0), 0);
+    const tax = list.reduce((a, o) => a + (+o.tax || 0), 0);
+    const tot = list.reduce((a, o) => a + (+o.total || 0), 0);
+    const unpaid = list.filter(o => !o.paid);
+    return `<details class="card"><summary class="b" style="cursor:pointer">お客様へのご請求（発送済み ${list.length}件・税込 ${yen(tot)}）</summary>
+      <p class="sm mut">発送済みの注文です。業務用は実重量で確定した金額になっています。</p>
+      <table class="agg"><tr><th>注文番号</th><th>お名前</th><th class="right">税抜</th><th class="right">送料</th><th class="right">税込</th><th>入金</th></tr>
+      ${list.map(o => `<tr><td>${h(o.id)}</td><td>${h(o.name)}</td><td class="n">${yen(o.subtotal)}</td><td class="n">${yen(o.shipping)}</td><td class="n">${yen(o.total)}</td><td>${o.paid ? '済' : '<span style="color:var(--red)">未</span>'}</td></tr>`).join('')}
+      <tr><td colspan="2" class="right b">合計</td><td class="n b">${yen(sub)}</td><td class="n b">${yen(ship)}</td><td class="n b">${yen(tot)}</td><td></td></tr>
+      </table>
+      ${unpaid.length ? `<p class="sm" style="color:var(--red)">未入金 ${unpaid.length}件　${yen(unpaid.reduce((a, o) => a + o.total, 0))}</p>` : ''}
+      <p class="xs mut">消費税の合計 ${yen(tax)}</p>
+      <div class="row wrapf" style="margin-top:8px">
+        <button class="btn sm" onclick="Admin.copyBill()">一覧をコピー</button>
+        <button class="btn sm pri" onclick="Admin.printBills()">請求書をまとめて印刷・PDF</button>
+        <button class="btn sm" onclick="Admin.printBills(true)">未入金だけ印刷・PDF</button>
+      </div></details>`;
+  },
+  billBase() { const A = this.A; return A.orders.filter(o => (A.ev === 'all' || o.eventId === A.ev) && o.status !== 'キャンセル'); },
+  copyBill() {
+    const list = this.billList(this.billBase()), A = this.A;
+    const evName = A.ev === 'all' ? 'すべてのイベント' : this.evName(A.ev);
+    let t = `【${evName}】発送済み ${list.length}件\n\n`;
+    t += list.map(o => `${o.id}　${o.name} 様　税抜 ${yen(o.subtotal)}　送料 ${yen(o.shipping)}　税込 ${yen(o.total)}　${o.paid ? '入金済' : '未入金'}`).join('\n');
+    t += `\n\n税込合計　${yen(list.reduce((a, o) => a + (+o.total || 0), 0))}`;
+    copy(t, '一覧を');
+  },
+  printBills(unpaidOnly) {
+    const S = this.A.settings;
+    let list = this.billList(this.billBase());
+    if (unpaidOnly) list = list.filter(o => !o.paid);
+    if (!list.length) return toast('対象の注文がありません', true);
+    $('#print').innerHTML = list.map(o => {
+      const ev = this.A.events.find(e => e.id === o.eventId) || {};
+      const items = (o.items || []).map(i => `<tr><td>${h(i.name)}</td><td>${gl(+i.aG > 0 ? +i.aG : (+i.g || 0) * (+i.count || 0))}</td><td>${yen(i.unitPrice)}/kg</td><td>${yen(i.amount)}</td></tr>`).join('')
+        + (o.extras || []).map(x => `<tr><td colspan="3">${h(x.name)}</td><td>${yen(x.amount)}</td></tr>`).join('');
+      return `<div class="pk" style="page-break-after:always"><h1>御請求書</h1>
+        <p>${h(o.name)} 様　御中　／　請求番号 ${h(o.id)}　／　発行 ${h(jdate(today()))}</p>
+        <p>${h(ev.name || '')}${o.shipDate ? '　発送 ' + h(jdate(o.shipDate)) : ''}</p>
+        <table><tr><th>商品</th><th>重量</th><th>単価（税抜）</th><th>金額（税抜）</th></tr>${items}
+        <tr><td colspan="3">小計（税抜）</td><td>${yen(o.subtotal)}</td></tr>
+        ${+o.shipping ? `<tr><td colspan="3">送料（税抜）</td><td>${yen(o.shipping)}</td></tr>` : ''}
+        <tr><td colspan="3">消費税</td><td>${yen(o.tax)}</td></tr>
+        <tr><td colspan="3"><b>合計（税込）</b></td><td><b>${yen(o.total)}</b></td></tr></table>
+        ${S.bankInfo ? `<p>■お振込先<br>${h(S.bankInfo).replace(/\n/g, '<br>')}</p>` : ''}
+        <p>${h(S.sellerName || 'NATURE KOBE')}　${h(S.sellerAddress || '')}${S.sellerTel ? '　TEL ' + h(S.sellerTel) : ''}</p></div>`;
+    }).join('');
+    setTimeout(() => window.print(), 50);
   },
   refreshList() { const el = $('#olist'); if (el) el.innerHTML = this.cards(this.filtered()); },
   cards(list) {
@@ -2276,6 +2342,7 @@ const Shop = {
       <div class="filters"><select onchange="Shop.D.ev=this.value;Shop.render()"><option value="all">すべてのイベント</option>${D.events.map(e => `<option value="${h(e.id)}" ${D.ev === e.id ? 'selected' : ''}>${h(e.date)} ${h(e.name)}</option>`).join('')}</select></div>
       <div class="chips" style="margin-top:8px">${['未発送', '発送済', 'すべて'].map(f => `<button class="${D.f === f ? 'on' : ''}" onclick="Shop.D.f='${f}';Shop.render()">${f} ${f === '未発送' ? pending.length : f === '発送済' ? inEv.length - pending.length : inEv.length}</button>`).join('')}</div>
       ${pending.length ? `<details class="card" ${D.f === '未発送' ? 'open' : ''}><summary class="b" style="cursor:pointer">未発送の合計（${pending.length}件）</summary>${aggTable(pending)}</details>` : ''}
+      ${this.billCard(inEv)}
       <p class="sm mut">発送したら「発送日」と「伝票番号」を入れて「発送完了」を押してください。確認画面のあと、お客様に発送のお知らせメールが届きます。</p>
       ${list.length ? list.map(o => this.card(o, evName(o.eventId))).join('') : '<p class="mut">該当する注文はありません</p>'}
     </div>`;
@@ -2293,6 +2360,76 @@ const Shop = {
       <p><button class="btn ${o.status === '発送済' ? '' : 'pri'} block" onclick="Shop.save('${o.id}')">${o.status === '発送済' ? '修正して保存' : '発送完了'}</button></p>
       ${o.status === '発送済' && o.hasEmail && !o.shipMailSent ? `<p><button class="btn gold block" onclick="Shop.mail('${o.id}')">お客様に発送メールを送る</button></p>` : ''}
       ${!o.hasEmail ? '<p class="xs mut">この注文はメールアドレスがないため、お客様への連絡はNATURE KOBEから行います。</p>' : ''}</div>`;
+  },
+  /* ---- NATURE KOBE へのご請求（発送済み分をイベントごとにまとめる） ---- */
+  shipped(list) { return (list || []).filter(o => o.status === '発送済').sort((a, b) => a.id < b.id ? -1 : 1); },
+  bill(list) {
+    const rows = {}, S = this.D.settings;
+    let ship = 0, shipUnknown = 0;
+    this.shipped(list).forEach(o => {
+      (o.items || []).forEach(i => {
+        const g = +i.aG > 0 ? +i.aG : (+i.g || 0) * (+i.count || 0);
+        const unit = i.cost !== '' && i.cost != null ? +i.cost : costOfName(o.eventId, i.name);
+        const k = i.name + '|' + (unit == null ? '' : unit);
+        rows[k] = rows[k] || { name: i.name, unit: unit, g: 0 };
+        rows[k].g += g;
+      });
+      /* 送料はうすなが牧場→NATURE KOBE の実費。業務用は地域別、それ以外は分からないので別途 */
+      if (o.btob) {
+        const c = areaShipCost(o.shipTo && o.shipTo.on ? o.shipTo.zip : o.zip, o.shipTo && o.shipTo.on ? o.shipTo.address : o.address, orderGrams(o));
+        if (c) ship += c; else shipUnknown++;
+      } else shipUnknown++;
+    });
+    const list2 = Object.keys(rows).map(k => rows[k]).sort((a, b) => a.name < b.name ? -1 : 1);
+    let sub = 0, unknown = 0;
+    list2.forEach(r => { if (r.unit == null) { unknown++; r.amount = null; } else { r.amount = Math.round(r.unit * r.g / 1000); sub += r.amount; } });
+    return { rows: list2, sub: sub, ship: ship, shipUnknown: shipUnknown, unknown: unknown, count: this.shipped(list).length };
+  },
+  billCard(inEv) {
+    const b = this.bill(inEv), D = this.D;
+    const evName = D.ev === 'all' ? 'すべてのイベント' : ((D.events.find(e => e.id === D.ev) || {}).name || D.ev);
+    if (!b.count) return '';
+    return `<details class="card"><summary class="b" style="cursor:pointer">NATURE KOBE へのご請求（発送済み ${b.count}件）</summary>
+      <p class="sm mut">${h(evName)}の発送済み分です。重量は実重量（入っていないものはご注文どおり）、単価は仕切り価格です。</p>
+      <table class="agg"><tr><th>商品</th><th class="right">重量</th><th class="right">単価</th><th class="right">金額</th></tr>
+      ${b.rows.map(r => `<tr><td>${h(r.name)}</td><td class="n">${gl(r.g)}</td><td class="n">${r.unit == null ? '—' : yen(r.unit) + '/kg'}</td><td class="n">${r.amount == null ? '要確認' : yen(r.amount)}</td></tr>`).join('')}
+      <tr><td colspan="3" class="right b">商品 小計（税抜）</td><td class="n b">${yen(b.sub)}</td></tr>
+      ${b.ship ? `<tr><td colspan="3" class="right">送料（実費）</td><td class="n">${yen(b.ship)}</td></tr>` : ''}
+      ${b.ship ? `<tr><td colspan="3" class="right b">合計（税抜）</td><td class="n b">${yen(b.sub + b.ship)}</td></tr>` : ''}
+      </table>
+      ${b.unknown ? `<div class="warnbox">単価が分からない商品が ${b.unknown}件あります。金額に入っていないので、手で足してください。</div>` : ''}
+      ${b.shipUnknown ? `<p class="xs mut">※送料は業務用のご注文ぶんだけ入れています（残り ${b.shipUnknown}件は別途）。</p>` : ''}
+      <div class="row wrapf" style="margin-top:8px">
+        <button class="btn sm" onclick="Shop.copyBill()">内訳をコピー</button>
+        <button class="btn sm pri" onclick="Shop.printBill()">請求書を印刷・PDF</button>
+      </div></details>`;
+  },
+  billText() {
+    const D = this.D, inEv = D.orders.filter(o => D.ev === 'all' || o.eventId === D.ev), b = this.bill(inEv), S = D.settings;
+    const evName = D.ev === 'all' ? 'すべてのイベント' : ((D.events.find(e => e.id === D.ev) || {}).name || D.ev);
+    let t = `${S.sellerName || 'NATURE KOBE'} 御中\n${S.shopName || ''}\n\n【${evName}】発送済み ${b.count}件のご請求\n\n`;
+    t += b.rows.map(r => `・${r.name}　${gl(r.g)}　${r.unit == null ? '単価未設定' : yen(r.unit) + '/kg'}　${r.amount == null ? '要確認' : yen(r.amount)}`).join('\n');
+    t += `\n\n商品 小計（税抜）　${yen(b.sub)}`;
+    if (b.ship) t += `\n送料（実費）　${yen(b.ship)}\n合計（税抜）　${yen(b.sub + b.ship)}`;
+    return t;
+  },
+  copyBill() { copy(this.billText(), '内訳を'); },
+  printBill() {
+    const D = this.D, inEv = D.orders.filter(o => D.ev === 'all' || o.eventId === D.ev), b = this.bill(inEv), S = D.settings;
+    const evName = D.ev === 'all' ? 'すべてのイベント' : ((D.events.find(e => e.id === D.ev) || {}).name || D.ev);
+    $('#print').innerHTML = `<div class="pk"><h1>御請求書</h1>
+      <p>${h(S.sellerName || 'NATURE KOBE')} 御中　／　${h(S.shopName || '')}　／　作成 ${h(jdate(today()))}</p>
+      <p>${h(evName)}　発送済み ${b.count}件</p>
+      <table><tr><th>商品</th><th>重量</th><th>単価（税抜）</th><th>金額（税抜）</th></tr>
+      ${b.rows.map(r => `<tr><td>${h(r.name)}</td><td>${gl(r.g)}</td><td>${r.unit == null ? '—' : yen(r.unit) + '/kg'}</td><td>${r.amount == null ? '要確認' : yen(r.amount)}</td></tr>`).join('')}
+      <tr><td colspan="3">商品 小計（税抜）</td><td>${yen(b.sub)}</td></tr>
+      ${b.ship ? `<tr><td colspan="3">送料（実費）</td><td>${yen(b.ship)}</td></tr><tr><td colspan="3"><b>合計（税抜）</b></td><td><b>${yen(b.sub + b.ship)}</b></td></tr>` : ''}
+      </table>
+      <h2 style="font-size:14px">注文ごと</h2>
+      <table><tr><th style="width:18%">注文番号</th><th style="width:28%">お届け先</th><th>内容</th><th style="width:12%">発送日</th></tr>
+      ${this.shipped(inEv).map(o => `<tr><td>${h(o.id)}</td><td>${h(shipName(o))} 様<br>${h(shipAddr(o))}</td><td>${o.items.map(i => h(i.name + ' ' + gl(+i.aG > 0 ? +i.aG : (+i.g || 0) * (+i.count || 0)))).join('<br>')}</td><td>${h(o.shipDate || '')}</td></tr>`).join('')}
+      </table></div>`;
+    setTimeout(() => window.print(), 50);
   },
   mail(id) { mailFlow({ pass: this.pass(), id, kind: 'ship', onSent: o => { const i = this.D.orders.findIndex(x => x.id === id); this.D.orders[i] = o; this.render(); } }); },
   async save(id) {
