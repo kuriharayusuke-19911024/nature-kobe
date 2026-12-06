@@ -440,6 +440,79 @@ function zipLookup(zip, cb) {
   s.onerror = () => { cleanup(); toast('住所を取得できませんでした。手入力してください', true); };
   document.body.appendChild(s);
 }
+/* ===================================================================
+   QRの配り方
+   ・QRはcanvasに描いているので、HTMLをコピーしても中身は写りません。
+     必ず toDataURL で画像にしてから使います。
+   ・スマホ（LINEの内蔵ブラウザなど）では window.print() が効きません。
+     そのため、まず1枚の画像（PNG）を作って画面に出し、長押しで保存して
+     もらえるようにしています。印刷・PDFはパソコンから。
+   =================================================================== */
+function qrImgSrc(boxId) {
+  const box = $('#' + boxId); if (!box) return '';
+  const cv = box.querySelector('canvas');
+  if (cv) { try { return cv.toDataURL('image/png'); } catch (e) { /* 読めなければ img を見る */ } }
+  const im = box.querySelector('img');
+  return im ? im.src : '';
+}
+/* 1枚のポスター画像（PNG）を作る。文字は折り返して入れる */
+function qrPoster(title, url, qrSrc) {
+  return new Promise((res, rej) => {
+    if (!qrSrc) return rej(new Error('QRがまだできていません'));
+    const W = 1000, H = 1380, c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+    x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+    const line = (text, y, font, color, max, lh) => {
+      x.font = font; x.fillStyle = color;
+      const words = String(text || '').split('');
+      let cur = '', yy = y;
+      words.forEach(ch => {
+        if (x.measureText(cur + ch).width > max && cur) { x.fillText(cur, W / 2, yy); yy += lh; cur = ch; }
+        else cur += ch;
+      });
+      if (cur) { x.fillText(cur, W / 2, yy); yy += lh; }
+      return yy;
+    };
+    let y = 130;
+    x.font = '700 56px "Noto Serif JP", serif'; x.fillStyle = '#1b4332';
+    x.fillText('NATURE KOBE', W / 2, y);
+    y += 80;
+    y = line(title, y, '700 46px "Noto Sans JP", sans-serif', '#111', W - 140, 62);
+    y += 10;
+    y = line('スマホで読み取って、そのままご注文いただけます', y, '30px "Noto Sans JP", sans-serif', '#555', W - 140, 44);
+    const img = new Image();
+    img.onload = () => {
+      const S = 620, qy = Math.max(y + 30, 430);
+      x.drawImage(img, (W - S) / 2, qy, S, S);
+      line(url, qy + S + 70, '26px "Noto Sans JP", sans-serif', '#555', W - 120, 38);
+      try { res(c.toDataURL('image/png')); } catch (e) { rej(e); }
+    };
+    img.onerror = () => rej(new Error('QRの画像を読み込めませんでした'));
+    img.src = qrSrc;
+  });
+}
+/* 画像を作って画面に出す。パソコンなら印刷もできる */
+async function qrDeliver(title, url, fileName) {
+  const box = $('#qrout'); if (box) box.innerHTML = '<p class="sm mut">画像を作成中…</p>';
+  try {
+    if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (e) { /* 無視 */ } }
+    const src = await qrPoster(title, url, qrImgSrc('qrbox'));
+    if (box) box.innerHTML = `<p class="sm" style="margin:10px 0 6px">下の画像を<b>長押しして保存</b>してください。保存した画像から印刷もできます。</p>
+      <img src="${src}" alt="QRポスター" style="width:100%;max-width:320px;border:1px solid var(--line);border-radius:8px">
+      <p style="margin:8px 0 0"><a class="btn sm" href="${src}" download="${h(fileName)}.png">画像を保存</a>
+      <button class="btn sm" onclick="qrPrint('${h(fileName)}')">パソコンで印刷・PDF</button></p>`;
+    window._qrSrc = src;
+  } catch (e) {
+    if (box) box.innerHTML = `<p class="sm" style="color:var(--red)">${h(e.message)}　少し待ってからもう一度お試しください。</p>`;
+  }
+}
+function qrPrint() {
+  if (!window._qrSrc) return toast('先に「QR画像を作る」を押してください', true);
+  $('#print').innerHTML = `<div style="text-align:center;padding-top:20mm"><img src="${window._qrSrc}" style="width:150mm"></div>`;
+  setTimeout(() => { try { window.print(); } catch (e) { toast('この画面では印刷できません。画像を保存してから印刷してください', true); } }, 50);
+}
 function openSheet(html) { $('#sheet').innerHTML = html; $('#ov').hidden = false; document.body.style.overflow = 'hidden'; $('#sheet').scrollTop = 0; }
 function closeSheet() { $('#ov').hidden = true; document.body.style.overflow = ''; }
 function brandBar(title, right, tabs) {
@@ -2255,14 +2328,14 @@ const Admin = {
     openSheet(`<div class="hd"><button class="x" onclick="closeSheet()">✕</button><div class="t">QRコード</div></div><div class="bd" style="text-align:center">
       <div class="card"><div class="logo serif" style="letter-spacing:.25em;color:var(--g);font-weight:700">NATURE KOBE</div><p class="b" style="margin:6px 0">${h(e.name)}</p><p class="sm">スマホで読み取って、そのままご注文いただけます</p>
       <div class="qr" id="qrbox">QRを作成中…</div><div class="urlbox">${h(url)}</div></div>
-      <button class="btn" onclick="Admin.printQr()">QRを印刷・PDF</button></div>`);
+      <button class="btn pri block" onclick="qrDeliver(${js(e.name)},${js(url)},'QR_' + ${js(e.id)})">QR画像を作る（保存・印刷用）</button>
+      <div id="qrout"></div></div>`);
     const draw = () => { $('#qrbox').innerHTML = ''; new QRCode($('#qrbox'), { text: url, width: 240, height: 240, correctLevel: QRCode.CorrectLevel.M }); };
     if (window.QRCode) return draw();
     const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
     s.onload = draw; s.onerror = () => { $('#qrbox').textContent = 'QRを作成できませんでした（URLをコピーしてQR作成サービスをご利用ください）'; };
     document.head.appendChild(s);
   },
-  printQr() { $('#print').innerHTML = `<div style="text-align:center;font-family:'Noto Serif JP',serif;padding-top:30mm">${$('#sheet .bd .card').innerHTML}</div>`; setTimeout(() => window.print(), 50); },
   /* ---- 商品・設定 ---- */
   renderSettings() {
     const A = this.A, S = A.settings;
@@ -2646,14 +2719,14 @@ const Btob = {
     openSheet(`<div class="hd"><button class="x" onclick="closeSheet()">✕</button><div class="t">QRコード</div></div><div class="bd" style="text-align:center">
       <div class="card"><div class="logo serif" style="letter-spacing:.25em;color:var(--g);font-weight:700">NATURE KOBE</div><p class="b" style="margin:6px 0">業務用（BtoB）価格・ご注文</p><p class="sm">スマホで読み取って、そのままご注文いただけます</p>
       <div class="qr" id="qrbox">QRを作成中…</div><div class="urlbox">${h(url)}</div></div>
-      <button class="btn" onclick="Btob.printQr()">QRを印刷・PDF</button></div>`);
+      <button class="btn pri block" onclick="qrDeliver('業務用（BtoB）価格・ご注文',${js(url)},'QR_PRIVATE_PARTNERS')">QR画像を作る（保存・印刷用）</button>
+      <div id="qrout"></div></div>`);
     const draw = () => { $('#qrbox').innerHTML = ''; new QRCode($('#qrbox'), { text: url, width: 240, height: 240, correctLevel: QRCode.CorrectLevel.M }); };
     if (window.QRCode) return draw();
     const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
     s.onload = draw; s.onerror = () => { $('#qrbox').textContent = 'QRを作成できませんでした（URLをコピーしてQR作成サービスをご利用ください）'; };
     document.head.appendChild(s);
   },
-  printQr() { $('#print').innerHTML = `<div style="text-align:center;font-family:'Noto Serif JP',serif;padding-top:30mm">${$('#sheet .bd .card').innerHTML}</div>`; setTimeout(() => window.print(), 50); }
 };
 
 route();
