@@ -393,6 +393,8 @@ async function api(action, data) {
 }
 /* 金額計算（GASと同じ） */
 const markupPrice = (base, m) => { m = +m || 0; return m ? Math.ceil(base * (1 + m / 100) / 100) * 100 : base; };
+/* カード決済ありの販売会の上乗せ（％）。なしなら0。空欄は5% */
+const evCardRate = e => (e && e.card) ? (e.cardRate === '' || e.cardRate == null ? 5 : Math.max(0, +e.cardRate || 0)) : 0;
 const baseOf = it => it.basePrice !== '' && it.basePrice != null ? +it.basePrice : (it.unitPrice !== '' && it.unitPrice != null ? +it.unitPrice : 0);
 /* ===================================================================
    入金の突き合わせ
@@ -444,25 +446,26 @@ function matchPayments(rows, orders) {
 /* 販売店（バック先）が決まっていないイベントは、上乗せ分はNATURE KOBEの利益。販売店バックにしない */
 function computeOrder(o, S, prods, trust, noBack) {
   const pm = {}; (prods || []).forEach(p => pm[p.id] = p);
-  const m = +o.markup || 0;
+  const m = +o.markup || 0, cr = +o.cardRate || 0;
   let sub = 0, back = 0;
   o.items = (o.items || []).filter(it => +it.g > 0 && +it.count > 0 && (trust || pm[it.pid])).map(it => {
     const p = pm[it.pid];
     const base = trust && it.basePrice !== '' && it.basePrice != null ? +it.basePrice
       : trust && it.unitPrice !== '' && it.unitPrice != null ? +it.unitPrice : (p ? p.price : 0);
-    const unit = markupPrice(base, m);
+    const unit = markupPrice(base, m + cr);
     /* aG = 加工後の実重量（この明細ぶんの合計g）。入っていればそれで金額を出す */
     const aG = trust && it.aG !== '' && it.aG != null && +it.aG > 0 ? +it.aG : 0;
     const qty = aG || (+it.g) * (+it.count);
     const amount = Math.round(unit * qty / 1000);
     sub += amount;
-    back += amount - Math.round(base * qty / 1000);
+    back += (cr ? Math.round(markupPrice(base, m) * qty / 1000) : amount) - Math.round(base * qty / 1000);
     return { pid: String(it.pid || ''), name: p ? (p.cat + ' ' + p.name) : String(it.name || ''), basePrice: base, unitPrice: unit, variable: p ? p.variable : !!it.variable, g: +it.g, count: +it.count, aG: aG || '', amount, note: String(it.note || '') };
   });
   o.extras = (trust ? (o.extras || []) : []).filter(x => x && String(x.name || '').trim()).map(x => ({ name: String(x.name), amount: +x.amount || 0, note: String(x.note || '') }));
   o.extras.forEach(x => sub += x.amount);
   o.subtotal = sub;
   o.markup = m;
+  o.cardRate = cr;
   o.back = (noBack === true || (trust && o.noBack)) ? 0 : back;
   o.noBack = noBack === true ? true : !!(trust && o.noBack);
   o.shipping = trust && o.shipping !== '' && o.shipping != null ? +o.shipping : (+S.shippingFee || 0);
@@ -802,6 +805,7 @@ const I18N = {
       'お届け先': 'Ship to', 'ご注文者さまと別の住所に送る（ギフトなど）': 'Ship to a different address (gift, hotel, etc.)', '上のご住所にお届けします': 'We will ship to the address above',
       'お届け先のお名前': 'Recipient name', 'お届け先の電話番号': 'Recipient phone', 'お届け先の郵便番号': 'Recipient postal code', 'お届け先のご住所': 'Recipient address',
       'ご希望の保存状態': 'How should we ship it?', '冷凍': 'Frozen', '冷蔵': 'Chilled', 'お支払い方法': 'Payment', '現金': 'Cash', '銀行振込': 'Bank transfer', 'クレジットカード': 'Credit card',
+      '現金はこの場でスタッフにお支払いください。お支払いを確認後、領収書をメールでお送りします。': 'Cash: please pay our staff here today. We will email your receipt once payment is confirmed.',
       '現金・クレジットカードは、この場でスタッフにお支払いください。カードは会場の端末でお受けします（VISA・Mastercard・JCB・AMEX／タッチ決済可）。お支払いを確認後、領収書をメールでお送りします。': 'Cash and credit card: please pay our staff here at the venue. Cards are taken on our card terminal (VISA, Mastercard, JCB, AMEX; contactless accepted). We will email your receipt once payment is confirmed.',
       '銀行振込を選んだ場合は、ご注文後に振込先をメールでご案内します。ご注文から7日以内にお振込みください。期限を過ぎた場合はキャンセル扱いとさせていただきます。': 'Bank transfer: we will email you the account details after you order. Please transfer within 7 days; orders not paid by then are cancelled.',
       '領収書': 'Receipt', '領収書が必要': 'I need a receipt', '宛名': 'Name on receipt', '空欄ならお名前で発行します': 'Leave blank to use your name', '備考': 'Notes',
@@ -833,6 +837,7 @@ const I18N = {
       'お届け先': '收货地址', 'ご注文者さまと別の住所に送る（ギフトなど）': '寄到其他地址（送礼、酒店等）', '上のご住所にお届けします': '将寄到上方地址',
       'お届け先のお名前': '收件人姓名', 'お届け先の電話番号': '收件人电话', 'お届け先の郵便番号': '收件人邮编', 'お届け先のご住所': '收件人地址',
       'ご希望の保存状態': '配送方式', '冷凍': '冷冻', '冷蔵': '冷藏', 'お支払い方法': '付款方式', '現金': '现金', '銀行振込': '银行转账', 'クレジットカード': '信用卡',
+      '現金はこの場でスタッフにお支払いください。お支払いを確認後、領収書をメールでお送りします。': '选择现金，请当场交给工作人员。确认收款后，收据将以邮件发送。',
       '現金・クレジットカードは、この場でスタッフにお支払いください。カードは会場の端末でお受けします（VISA・Mastercard・JCB・AMEX／タッチ決済可）。お支払いを確認後、領収書をメールでお送りします。': '现金与信用卡请当场交给工作人员。刷卡由会场的终端受理（VISA、Mastercard、JCB、AMEX，支持感应式支付）。确认收款后，收据将以邮件发送。',
       '銀行振込を選んだ場合は、ご注文後に振込先をメールでご案内します。ご注文から7日以内にお振込みください。期限を過ぎた場合はキャンセル扱いとさせていただきます。': '选择银行转账，下单后我们会邮件告知账户信息。请在7天内完成转账，逾期订单将自动取消。',
       '領収書': '收据', '領収書が必要': '需要收据', '宛名': '收据抬头', '空欄ならお名前で発行します': '留空则使用您的姓名', '備考': '备注',
@@ -864,6 +869,7 @@ const I18N = {
       'お届け先': '收件地址', 'ご注文者さまと別の住所に送る（ギフトなど）': '寄到其他地址（送禮、飯店等）', '上のご住所にお届けします': '將寄到上方地址',
       'お届け先のお名前': '收件人姓名', 'お届け先の電話番号': '收件人電話', 'お届け先の郵便番号': '收件人郵遞區號', 'お届け先のご住所': '收件人地址',
       'ご希望の保存状態': '配送方式', '冷凍': '冷凍', '冷蔵': '冷藏', 'お支払い方法': '付款方式', '現金': '現金', '銀行振込': '銀行轉帳', 'クレジットカード': '信用卡',
+      '現金はこの場でスタッフにお支払いください。お支払いを確認後、領収書をメールでお送りします。': '選擇現金，請當場交給工作人員。確認收款後，收據會以 e-mail 寄出。',
       '現金・クレジットカードは、この場でスタッフにお支払いください。カードは会場の端末でお受けします（VISA・Mastercard・JCB・AMEX／タッチ決済可）。お支払いを確認後、領収書をメールでお送りします。': '現金與信用卡請當場交給工作人員。刷卡由會場的機台受理（VISA、Mastercard、JCB、AMEX，支援感應式支付）。確認收款後，收據會以 e-mail 寄出。',
       '銀行振込を選んだ場合は、ご注文後に振込先をメールでご案内します。ご注文から7日以内にお振込みください。期限を過ぎた場合はキャンセル扱いとさせていただきます。': '選擇銀行轉帳，下單後我們會以 e-mail 通知帳戶資訊。請於 7 天內完成轉帳，逾期訂單將自動取消。',
       '領収書': '收據', '領収書が必要': '需要收據', '宛名': '收據抬頭', '空欄ならお名前で発行します': '留空則使用您的姓名', '備考': '備註',
@@ -895,6 +901,7 @@ const I18N = {
       'お届け先': '배송지', 'ご注文者さまと別の住所に送る（ギフトなど）': '다른 주소로 보내기 (선물, 호텔 등)', '上のご住所にお届けします': '위 주소로 배송합니다',
       'お届け先のお名前': '받는 분 성함', 'お届け先の電話番号': '받는 분 전화번호', 'お届け先の郵便番号': '받는 분 우편번호', 'お届け先のご住所': '받는 분 주소',
       'ご希望の保存状態': '배송 상태', '冷凍': '냉동', '冷蔵': '냉장', 'お支払い方法': '결제 방법', '現金': '현금', '銀行振込': '계좌이체', 'クレジットカード': '신용카드',
+      '現金はこの場でスタッフにお支払いください。お支払いを確認後、領収書をメールでお送りします。': '현금은 이 자리에서 직원에게 결제해 주세요. 확인 후 영수증을 이메일로 보내 드립니다.',
       '現金・クレジットカードは、この場でスタッフにお支払いください。カードは会場の端末でお受けします（VISA・Mastercard・JCB・AMEX／タッチ決済可）。お支払いを確認後、領収書をメールでお送りします。': '현금과 신용카드는 이 자리에서 직원에게 결제해 주세요. 카드는 행사장 단말기로 받습니다(VISA, Mastercard, JCB, AMEX, 비접촉 결제 가능). 확인 후 영수증을 이메일로 보내 드립니다.',
       '銀行振込を選んだ場合は、ご注文後に振込先をメールでご案内します。ご注文から7日以内にお振込みください。期限を過ぎた場合はキャンセル扱いとさせていただきます。': '계좌이체를 선택하시면 주문 후 계좌 정보를 이메일로 안내합니다. 7일 이내에 입금해 주세요. 기한이 지나면 주문이 취소됩니다.',
       '領収書': '영수증', '領収書が必要': '영수증이 필요합니다', '宛名': '영수증 수신인', '空欄ならお名前で発行します': '비워 두면 성함으로 발행합니다', '備考': '요청 사항',
@@ -926,6 +933,7 @@ const I18N = {
       'お届け先': 'Livraison', 'ご注文者さまと別の住所に送る（ギフトなど）': 'Livrer à une autre adresse (cadeau, hôtel…)', '上のご住所にお届けします': 'Livraison à l’adresse ci-dessus',
       'お届け先のお名前': 'Nom du destinataire', 'お届け先の電話番号': 'Téléphone du destinataire', 'お届け先の郵便番号': 'Code postal du destinataire', 'お届け先のご住所': 'Adresse du destinataire',
       'ご希望の保存状態': 'Mode de livraison', '冷凍': 'Congelé', '冷蔵': 'Frais (réfrigéré)', 'お支払い方法': 'Paiement', '現金': 'Espèces', '銀行振込': 'Virement bancaire', 'クレジットカード': 'Carte bancaire',
+      '現金はこの場でスタッフにお支払いください。お支払いを確認後、領収書をメールでお送りします。': 'En espèces : réglez sur place auprès de notre équipe. Le reçu vous sera envoyé par e-mail après encaissement.',
       '現金・クレジットカードは、この場でスタッフにお支払いください。カードは会場の端末でお受けします（VISA・Mastercard・JCB・AMEX／タッチ決済可）。お支払いを確認後、領収書をメールでお送りします。': 'Espèces et carte bancaire : réglez sur place auprès de notre équipe. Les cartes sont acceptées sur notre terminal (VISA, Mastercard, JCB, AMEX, sans contact). Le reçu vous sera envoyé par e-mail après encaissement.',
       '銀行振込を選んだ場合は、ご注文後に振込先をメールでご案内します。ご注文から7日以内にお振込みください。期限を過ぎた場合はキャンセル扱いとさせていただきます。': 'Par virement : les coordonnées bancaires vous seront envoyées par e-mail après la commande. Merci de régler sous 7 jours ; au-delà, la commande est annulée.',
       '領収書': 'Reçu', '領収書が必要': 'Je souhaite un reçu', '宛名': 'Nom sur le reçu', '空欄ならお名前で発行します': 'Laissez vide pour utiliser votre nom', '備考': 'Remarques',
@@ -1724,7 +1732,7 @@ const Customer = {
         ${inp('shipAddress', 'お届け先のご住所')}` : '<p class="hint" style="margin:0">上のご住所にお届けします</p>'}
     </div>
     <div class="card"><h3>ご希望の保存状態<span class="req" style="font-size:11px;color:#fff;background:var(--red);padding:0 6px;border-radius:4px;margin-left:6px;vertical-align:2px">必須</span></h3>${roomTempEvent(this.C.eid) ? '<p class="hint" style="margin:0" data-i18n="roomTemp"><b>常温</b>でのお届けとなります。</p>' : this.frozenOnly() ? '<p class="hint" style="margin:0" data-i18n="frozenOnly"><b>冷凍</b>でのお届けとなります。</p>' : radio('storage', [['冷凍', '冷凍'], ['冷蔵', '冷蔵']])}</div>
-    <div class="card"><h3>お支払い方法<span class="req" style="font-size:11px;color:#fff;background:var(--red);padding:0 6px;border-radius:4px;margin-left:6px;vertical-align:2px">必須</span></h3>${isBtobEvent(this.C.eid) ? '<p class="hint" style="margin:0"><b>後払い（銀行振込）</b>です。発送後に、加工後の実重量で確定した金額をご請求します。</p>' : this.bankOnly() ? '<p class="hint" style="margin:0" data-i18n="netPay"><b>銀行振込のみ</b>です。ご注文後に振込先をご案内します。ご注文から7日以内にお振込みください。</p>' : radio('payment', [['現金', '現金'], ['クレジットカード', 'クレジットカード'], ['振込', '銀行振込']]) + '\n      <p class="hint">現金・クレジットカードは、この場でスタッフにお支払いください。カードは会場の端末でお受けします（VISA・Mastercard・JCB・AMEX／タッチ決済可）。お支払いを確認後、領収書をメールでお送りします。</p><p class="hint">銀行振込を選んだ場合は、ご注文後に振込先をメールでご案内します。ご注文から7日以内にお振込みください。期限を過ぎた場合はキャンセル扱いとさせていただきます。</p>'}</div>
+    <div class="card"><h3>お支払い方法<span class="req" style="font-size:11px;color:#fff;background:var(--red);padding:0 6px;border-radius:4px;margin-left:6px;vertical-align:2px">必須</span></h3>${isBtobEvent(this.C.eid) ? '<p class="hint" style="margin:0"><b>後払い（銀行振込）</b>です。発送後に、加工後の実重量で確定した金額をご請求します。</p>' : this.bankOnly() ? '<p class="hint" style="margin:0" data-i18n="netPay"><b>銀行振込のみ</b>です。ご注文後に振込先をご案内します。ご注文から7日以内にお振込みください。</p>' : (this.C.ev.card ? radio('payment', [['現金', '現金'], ['クレジットカード', 'クレジットカード'], ['振込', '銀行振込']]) + '\n      <p class="hint">現金・クレジットカードは、この場でスタッフにお支払いください。カードは会場の端末でお受けします（VISA・Mastercard・JCB・AMEX／タッチ決済可）。お支払いを確認後、領収書をメールでお送りします。</p>' : radio('payment', [['現金', '現金'], ['振込', '銀行振込']]) + '\n      <p class="hint">現金はこの場でスタッフにお支払いください。お支払いを確認後、領収書をメールでお送りします。</p>') + '<p class="hint">銀行振込を選んだ場合は、ご注文後に振込先をメールでご案内します。ご注文から7日以内にお振込みください。期限を過ぎた場合はキャンセル扱いとさせていただきます。</p>'}</div>
     ${shipFreeEvent(this.C.eid) ? `<div class="card"><h3>のし<span class="opt" style="margin-left:6px">無料</span></h3>
       <label class="tog"><input type="checkbox" ${f.noshi ? 'checked' : ''} onchange="Customer.setRe('noshi',this.checked)">のしを付ける</label>
       ${f.noshi ? `<label class="f">表書き</label><select class="in" onchange="Customer.set('noshiType',this.value)">${['御歳暮', '御年賀', '寒中御見舞', '御礼'].map(t => `<option ${f.noshiType === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
@@ -2113,6 +2121,8 @@ const Admin = {
   },
   open(id) { this.E = clone(this.A.orders.find(o => o.id === id)); this.E.shipTo = this.E.shipTo || { on: false }; this.E.mail = this.E.mail || { confirm: false, ship: false }; this.renderEdit(); },
   evMarkup(id) { const e = this.A.events.find(x => x.id === id); return e ? (+e.markup || 0) : 0; },
+  evCard(id) { return evCardRate((this.A.events || []).find(x => x.id === id)); },
+  curCard() { const E = this.E; return E.cardRate != null && E.cardRate !== '' ? +E.cardRate : (E.id ? 0 : this.evCard(E.eventId)); },
   curMarkup() { const E = this.E; return E.markup != null && E.markup !== '' ? +E.markup : this.evMarkup(E.eventId); },
   /* 販売会ごとの追加商品（ランプなど）は商品マスタに無い。注文の販売会の分を足さないと
      商品の選択欄がどれにも一致せず、先頭の商品に化けてしまう（2026-11-11 牛尾さんの指摘） */
@@ -2122,7 +2132,7 @@ const Admin = {
     return ex.length ? (this.A.products || []).concat(ex) : (this.A.products || []);
   },
   evNoBack(eventId) { const e = (this.A.events || []).find(x => x.id === eventId); return !String((e && e.partner) || '').trim(); },
-  calcE() { const E = this.E; const tmp = clone(E); tmp.markup = this.curMarkup(); computeOrder(tmp, this.A.settings, this.prodsFor(E.eventId), true, this.evNoBack(E.eventId)); return tmp; },
+  calcE() { const E = this.E; const tmp = clone(E); tmp.markup = this.curMarkup(); tmp.cardRate = this.curCard(); computeOrder(tmp, this.A.settings, this.prodsFor(E.eventId), true, this.evNoBack(E.eventId)); return tmp; },
   renderEdit() {
     const E = this.E, A = this.A, t = this.calcE();
     const PR = this.prodsFor(E.eventId);
@@ -2141,7 +2151,7 @@ const Admin = {
         ${E.items.map((it, i) => `<div class="itm"><div class="r1"><select onchange="Admin.setItem(${i},'pid',this.value,1)">${pOpts(it.pid)}</select><button class="x" onclick="Admin.delItem(${i})" aria-label="削除">✕</button></div>
           ${!it.pid ? `<div class="r1" style="margin-top:6px"><input style="flex:1" placeholder="商品名" value="${h(it.name || '')}" oninput="Admin.setItem(${i},'name',this.value)"></div>` : ''}
           <div class="r2"><input type="number" inputmode="numeric" value="${h(it.g)}" oninput="Admin.setItem(${i},'g',this.value)" aria-label="グラム"><span class="lb">g ×</span><input style="width:58px" type="number" inputmode="numeric" value="${h(it.count)}" oninput="Admin.setItem(${i},'count',this.value)" aria-label="個数"><span class="lb">個　元値/kg</span><input style="width:92px" type="number" inputmode="numeric" value="${h(baseOf(it))}" oninput="Admin.setItem(${i},'basePrice',this.value)" aria-label="元値"><span class="amt num" id="ia-${i}">${yen(lineAmt(markupPrice(baseOf(it), this.curMarkup()), it.g, it.count))}</span></div>
-          ${this.curMarkup() ? `<div class="xs mut" id="ib-${i}">販売単価 ${yen(markupPrice(baseOf(it), this.curMarkup()))}/kg（元値＋${this.curMarkup()}%）</div>` : ''}
+          ${this.curMarkup() + this.curCard() ? `<div class="xs mut" id="ib-${i}">販売単価 ${yen(markupPrice(baseOf(it), this.curMarkup() + this.curCard()))}/kg（元値＋${this.curMarkup() + this.curCard()}%${this.curCard() ? '・うちカード分' + this.curCard() + '%' : ''}）</div>` : ''}
           <div class="r1" style="margin-top:6px"><input style="flex:1" placeholder="メモ（例：すき焼き用）" value="${h(it.note || '')}" oninput="Admin.setItem(${i},'note',this.value)"></div></div>`).join('')}
         <button class="btn sm" style="margin-top:8px" onclick="Admin.addItem()">＋ 商品を追加</button>
         <p class="hint">価格変動（〜）の商品は、確定したら単価を書き換えてください。</p>
@@ -2187,7 +2197,7 @@ const Admin = {
     const ks = path.split('.'); let o = this.E;
     ks.slice(0, -1).forEach(k => { o[k] = o[k] || {}; o = o[k]; });
     o[ks[ks.length - 1]] = v;
-    if (path === 'eventId') { this.E.markup = this.evMarkup(v); return this.rerenderEdit(); }
+    if (path === 'eventId') { this.E.markup = this.evMarkup(v); this.E.cardRate = this.evCard(v); return this.rerenderEdit(); }
     if (path === 'shipping' || path === 'taxRate') this.updTot();
     if (re) this.rerenderEdit();
   },
@@ -2227,7 +2237,7 @@ const Admin = {
     else if (k === 'basePrice') { it.basePrice = v === '' ? '' : +v; delete it.unitPrice; }
     else it[k] = (k === 'g' || k === 'count') ? (v === '' ? '' : +v) : v;
     if (re) return this.rerenderEdit();
-    const m = this.curMarkup(), sp = markupPrice(baseOf(it), m);
+    const m = this.curMarkup() + this.curCard(), sp = markupPrice(baseOf(it), m);
     const a = document.getElementById('ia-' + i); if (a) a.textContent = yen(lineAmt(sp, it.g, it.count));
     const bb = document.getElementById('ib-' + i); if (bb) bb.textContent = `販売単価 ${yen(sp)}/kg（元値＋${m}%）`;
     this.updTot();
@@ -2384,6 +2394,9 @@ const Admin = {
       <div class="g2"><div><label class="f">イベント名</label><input class="in" id="nev-name" placeholder="例）〇〇ワインショップ試食会"></div><div><label class="f">日付</label><input class="in" id="nev-date" type="date" value="${today()}"></div></div>
       <label class="f">会場</label><input class="in" id="nev-venue" placeholder="例）農と発酵zen">
       <div class="g2"><div><label class="f">販売店（バック先）<span class="opt">任意</span></label><input class="in" id="nev-partner" placeholder="例）農と発酵zen"></div><div><label class="f">上乗せ率（%）</label><input class="in" id="nev-markup" type="number" inputmode="numeric" value="0" oninput="Admin.markupPreview('nev')"></div></div>
+      <label class="tog" style="margin-top:10px"><input type="checkbox" id="nev-card" onchange="Admin.markupPreview('nev')">クレジットカード決済あり（会場に端末を持っていく販売会）</label>
+      <div class="g2"><div><label class="f">カードありの時の上乗せ（%）</label><input class="in" id="nev-cardrate" type="number" inputmode="numeric" value="5" oninput="Admin.markupPreview('nev')"></div><div></div></div>
+      <p class="hint" style="margin-top:4px">「あり」にすると、お客様の支払い方法に「クレジットカード」が出ます。カード手数料のぶん、この販売会の価格を全部この率だけ上げます（現金・振込のお客様も同じ価格。カードの方だけ高くするのはカード会社の規約でできないため）。上げた分は販売店バックにせず、NATURE KOBEの利益になります。</p>
       <label class="f">購入特典<span class="opt">任意・税抜お肉代：特典額をカンマ区切り</span></label><input class="in" id="nev-perks" placeholder="例）13000:2000,26000:4000,39000:6000,50000:10000">
       <label class="f">この販売会だけの追加商品<span class="opt">任意・名前:税抜単価(円/kg):原価(円/kg) をカンマ区切り</span></label><input class="in" id="nev-extras" placeholder="例）テール:12000:9000,タン:6000:4000">
       <p class="hint" id="nev-prev">0%なら元の価格のまま。25%にすると、元の価格に25%上乗せ（100円単位に切り上げ）した価格がお客さんに表示され、上乗せ分が販売店へのバックとして計算されます。</p>
@@ -2394,6 +2407,7 @@ const Admin = {
         return `<div class="card"><div class="row"><div class="grow"><b>${h(e.name)}</b><div class="sm mut">${h(jdate(e.date))}　${h(e.venue)}　注文 ${n.length}件 ${yen(n.reduce((a, o) => a + o.total, 0))}</div>
           ${parsePerks(e.perks).length ? `<div class="sm" style="margin-top:4px">🍷 特典：${parsePerks(e.perks).map(p => { const c = n.filter(o => { const r = perkFor(parsePerks(e.perks), o.subtotal).cur; return r && r.min === p.min; }).length; return `${yen(p.val)}相当 ${c}件`; }).join('／')}</div>` : ''}
           ${+e.markup ? `<div class="sm" style="margin-top:4px"><span class="chip c-warn">上乗せ${+e.markup}%</span> 販売店：${h(e.partner || '（未入力）')}　バック ${yen(bk)}（税抜）／手元 ${yen(sb - bk)}${bk ? `　<a href="javascript:void 0" onclick="Admin.copyBack('${h(e.id)}')">バック明細をコピー</a>` : ''}</div>` : ''}</div>
+          ${e.card ? `<div class="sm" style="margin-top:4px"><span class="chip c-warn">💳 カード決済あり ＋${evCardRate(e)}%</span></div>` : ''}</div>
           <span class="chip ${e.open ? 'c-paid' : 'c-gray'}">${e.open ? '受付中' : '受付終了'}</span></div>
           <div class="urlbox">${h(url)}</div>
           <div class="row wrapf"><button class="btn sm" onclick="copy('${h(url)}','URLを')">URLをコピー</button><button class="btn sm" onclick="Admin.qr('${h(e.id)}')">QRコード</button><a class="btn sm" href="${h(url)}" target="_blank" rel="noopener">注文画面を開く</a>
@@ -2408,7 +2422,7 @@ const Admin = {
     const name = $('#nev-name').value.trim(); if (!name) { toast('イベント名を入力してください', true); return; }
     if (this._adding) return; this._adding = true;
     const b = $('#nev-btn'); if (b) { b.disabled = true; b.textContent = '作成中…'; }
-    try { await this.saveEvent({ name, date: $('#nev-date').value, venue: $('#nev-venue').value.trim(), partner: $('#nev-partner').value.trim(), markup: Math.max(0, +$('#nev-markup').value || 0), perks: $('#nev-perks').value.trim(), extras: parseExtras($('#nev-extras').value), open: true }); } finally { this._adding = false; }
+    try { await this.saveEvent({ name, date: $('#nev-date').value, venue: $('#nev-venue').value.trim(), partner: $('#nev-partner').value.trim(), markup: Math.max(0, +$('#nev-markup').value || 0), card: $('#nev-card').checked, cardRate: Math.max(0, +$('#nev-cardrate').value || 0), perks: $('#nev-perks').value.trim(), extras: parseExtras($('#nev-extras').value), open: true }); } finally { this._adding = false; }
   },
   confirmBox(title, msg, okLabel, onOk) {
     this._onOk = onOk;
@@ -2439,15 +2453,18 @@ const Admin = {
     openSheet(`<div class="hd"><button class="x" onclick="closeSheet()">✕</button><div class="t">イベントを変更</div></div><div class="bd"><div class="card">
       <label class="f">イベント名</label><input class="in" id="ee-name" value="${h(e.name)}"><label class="f">日付</label><input class="in" id="ee-date" type="date" value="${h(e.date)}"><label class="f">会場</label><input class="in" id="ee-venue" value="${h(e.venue)}">
       <div class="g2"><div><label class="f">販売店（バック先）</label><input class="in" id="ee-partner" value="${h(e.partner || '')}"></div><div><label class="f">上乗せ率（%）</label><input class="in" id="ee-markup" type="number" inputmode="numeric" value="${h(+e.markup || 0)}" oninput="Admin.markupPreview('ee')"></div></div>
+      <label class="tog" style="margin-top:10px"><input type="checkbox" id="ee-card" ${e.card ? 'checked' : ''} onchange="Admin.markupPreview('ee')">クレジットカード決済あり（会場に端末を持っていく販売会）</label>
+      <div class="g2"><div><label class="f">カードありの時の上乗せ（%）</label><input class="in" id="ee-cardrate" type="number" inputmode="numeric" value="${h(e.cardRate === '' || e.cardRate == null ? 5 : +e.cardRate)}" oninput="Admin.markupPreview('ee')"></div><div></div></div>
+      <p class="hint" style="margin-top:4px">「あり」にすると、お客様の支払い方法に「クレジットカード」が出て、この販売会の価格がこの率だけ上がります（全員同じ価格）。上げた分は販売店バックにしません。</p>
       <label class="f">購入特典（税抜お肉代：特典額）</label><input class="in" id="ee-perks" value="${h(e.perks || '')}" placeholder="例）13000:2000,26000:4000,39000:6000,50000:10000">
       <label class="f">この販売会だけの追加商品<span class="opt">名前:税抜単価(円/kg):原価(円/kg) をカンマ区切り</span></label><input class="in" id="ee-extras" value="${h(extrasText(e.extras))}" placeholder="例）テール:12000:9000,タン:6000:4000">
       <label class="f">請求書リンク<span class="opt">任意・Googleドライブの共有リンク</span></label><input class="in" id="ee-invoice" value="${h(e.invoice || '')}" placeholder="https://drive.google.com/…">${e.invoice ? `<p class="sm" style="margin:6px 0 0"><a href="${h(e.invoice)}" target="_blank" rel="noopener">請求書を開く</a></p>` : ''}
-      <p class="hint" id="ee-prev"></p><p class="hint">上乗せ率の変更は、これから入る注文に反映されます（すでに入っている注文の金額は変わりません）。</p></div></div>
-      <div class="ft"><button class="btn pri" style="flex:1" onclick="Admin.saveEvent(Object.assign({},Admin.A.events.find(x=>x.id==='${h(id)}'),{name:$('#ee-name').value,date:$('#ee-date').value,venue:$('#ee-venue').value,partner:$('#ee-partner').value.trim(),markup:Math.max(0,+$('#ee-markup').value||0),perks:$('#ee-perks').value.trim(),extras:parseExtras($('#ee-extras').value),invoice:$('#ee-invoice').value.trim()}));closeSheet()">保存</button></div>`);
+      <p class="hint" id="ee-prev"></p><p class="hint">上乗せ率・カード決済の変更は、これから入る注文に反映されます（すでに入っている注文の金額は変わりません）。</p></div></div>
+      <div class="ft"><button class="btn pri" style="flex:1" onclick="Admin.saveEvent(Object.assign({},Admin.A.events.find(x=>x.id==='${h(id)}'),{name:$('#ee-name').value,date:$('#ee-date').value,venue:$('#ee-venue').value,partner:$('#ee-partner').value.trim(),markup:Math.max(0,+$('#ee-markup').value||0),card:$('#ee-card').checked,cardRate:Math.max(0,+$('#ee-cardrate').value||0),perks:$('#ee-perks').value.trim(),extras:parseExtras($('#ee-extras').value),invoice:$('#ee-invoice').value.trim()}));closeSheet()">保存</button></div>`);
     this.markupPreview('ee');
   },
   markupPreview(pre) {
-    const m = Math.max(0, +($('#' + pre + '-markup') || {}).value || 0), el = $('#' + pre + '-prev'); if (!el) return;
+    const cd = $('#' + pre + '-card'), m = Math.max(0, +($('#' + pre + '-markup') || {}).value || 0) + (cd && cd.checked ? Math.max(0, +($('#' + pre + '-cardrate') || {}).value || 0) : 0), el = $('#' + pre + '-prev'); if (!el) return;
     if (!m) { el.textContent = '0%なら元の価格のまま表示されます。'; return; }
     el.innerHTML = '表示価格の例（税抜/kg）：' + this.A.products.filter(p => p.active !== false).slice(0, 4).map(p => `${h(p.cat)} ${h(p.name)} ${yen(p.price)}→<b>${yen(markupPrice(p.price, m))}</b>`).join('、') + ' …';
   },
