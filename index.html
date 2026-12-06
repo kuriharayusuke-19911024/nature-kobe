@@ -394,7 +394,8 @@ async function api(action, data) {
 /* 金額計算（GASと同じ） */
 const markupPrice = (base, m) => { m = +m || 0; return m ? Math.ceil(base * (1 + m / 100) / 100) * 100 : base; };
 const baseOf = it => it.basePrice !== '' && it.basePrice != null ? +it.basePrice : (it.unitPrice !== '' && it.unitPrice != null ? +it.unitPrice : 0);
-function computeOrder(o, S, prods, trust) {
+/* 販売店（バック先）が決まっていないイベントは、上乗せ分はNATURE KOBEの利益。販売店バックにしない */
+function computeOrder(o, S, prods, trust, noBack) {
   const pm = {}; (prods || []).forEach(p => pm[p.id] = p);
   const m = +o.markup || 0;
   let sub = 0, back = 0;
@@ -415,7 +416,8 @@ function computeOrder(o, S, prods, trust) {
   o.extras.forEach(x => sub += x.amount);
   o.subtotal = sub;
   o.markup = m;
-  o.back = back;
+  o.back = (noBack === true || (trust && o.noBack)) ? 0 : back;
+  o.noBack = noBack === true ? true : !!(trust && o.noBack);
   o.shipping = trust && o.shipping !== '' && o.shipping != null ? +o.shipping : (+S.shippingFee || 0);
   o.taxRate = trust && o.taxRate !== '' && o.taxRate != null ? +o.taxRate : (+S.taxRate || 10);
   /* 軽減税率：お肉は taxRate（8%）、送料は shipTaxRate（10%）。旧データ（shipTaxRate なし）は従来どおり同じ税率 */
@@ -1990,7 +1992,8 @@ const Admin = {
     const ex = (ev && ev.extras) || [];
     return ex.length ? (this.A.products || []).concat(ex) : (this.A.products || []);
   },
-  calcE() { const E = this.E; const tmp = clone(E); tmp.markup = this.curMarkup(); computeOrder(tmp, this.A.settings, this.prodsFor(E.eventId), true); return tmp; },
+  evNoBack(eventId) { const e = (this.A.events || []).find(x => x.id === eventId); return !String((e && e.partner) || '').trim(); },
+  calcE() { const E = this.E; const tmp = clone(E); tmp.markup = this.curMarkup(); computeOrder(tmp, this.A.settings, this.prodsFor(E.eventId), true, this.evNoBack(E.eventId)); return tmp; },
   renderEdit() {
     const E = this.E, A = this.A, t = this.calcE();
     const PR = this.prodsFor(E.eventId);
