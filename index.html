@@ -394,6 +394,53 @@ async function api(action, data) {
 /* 金額計算（GASと同じ） */
 const markupPrice = (base, m) => { m = +m || 0; return m ? Math.ceil(base * (1 + m / 100) / 100) * 100 : base; };
 const baseOf = it => it.basePrice !== '' && it.basePrice != null ? +it.basePrice : (it.unitPrice !== '' && it.unitPrice != null ? +it.unitPrice : 0);
+/* ===================================================================
+   入金の突き合わせ
+   ネットバンキングから落とした入出金明細（全銀CSVなど）を読み、
+   未入金の注文と「金額」で突き合わせて候補を出す。
+   行の形は銀行によって違うので、決め打ちせず、1行の中から
+   日付・金額らしきもの・カタカナの名義を拾う。
+   取り違えると事故になるので、消し込むのは人が確認してから。
+   =================================================================== */
+const KANA_RX = /[ｱ-ﾝー・\uff9e\uff9fア-ンー・]{2,}/;
+function parseBankRows(text) {
+  const rows = [];
+  String(text || '').split(/\r?\n/).forEach((line, i) => {
+    const raw = line.trim();
+    if (!raw) return;
+    /* カンマ区切り・タブ区切り、引用符つきのどちらでも読む */
+    const cells = raw.split(/\t|,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(c => c.replace(/^"|"$/g, '').trim());
+    const amounts = [];
+    cells.forEach(c => {
+      const t = c.replace(/[,¥￥\s]/g, '');
+      if (/^\d{3,10}$/.test(t)) amounts.push(+t);
+    });
+    let date = '';
+    cells.forEach(c => {
+      if (date) return;
+      const m = c.match(/^(\d{4})[\/\-.]?(\d{1,2})[\/\-.]?(\d{1,2})$/);
+      if (m && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31) date = m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
+    });
+    let name = '';
+    cells.forEach(c => { if (!name && KANA_RX.test(c) && !/^\d+$/.test(c)) name = c; });
+    const out = /出金|引落|引き落とし|振替|手数料/.test(raw);
+    if (!amounts.length) return;
+    rows.push({ line: i + 1, raw: raw.slice(0, 120), date, name, amounts, out });
+  });
+  return rows;
+}
+/* 入金行と未入金の注文を、金額で突き合わせる */
+function matchPayments(rows, orders) {
+  const unpaid = (orders || []).filter(o => !o.paid && o.status !== 'キャンセル' && +o.total > 0);
+  const used = {};
+  return (rows || []).map(r => {
+    const hit = [];
+    unpaid.forEach(o => { if (r.amounts.indexOf(+o.total) >= 0 && !used[o.id]) hit.push(o); });
+    const pick = hit.length === 1 ? hit[0].id : '';
+    if (pick) used[pick] = 1;
+    return { row: r, hits: hit.map(o => ({ id: o.id, name: o.name, total: o.total, eventId: o.eventId })), pick: pick };
+  }).filter(x => x.hits.length);
+}
 /* 販売店（バック先）が決まっていないイベントは、上乗せ分はNATURE KOBEの利益。販売店バックにしない */
 function computeOrder(o, S, prods, trust, noBack) {
   const pm = {}; (prods || []).forEach(p => pm[p.id] = p);
@@ -1910,7 +1957,89 @@ const Admin = {
       ${invBar}<div class="stats"><div class="stat"><div class="l">注文数</div><div class="v">${base.length}件</div></div><div class="stat"><div class="l">税抜合計</div><div class="v num">${yen(sum('subtotal'))}</div></div><div class="stat"><div class="l">税込合計</div><div class="v num">${yen(sum('total'))}</div></div><div class="stat"><div class="l">未入金</div><div class="v num" style="color:var(--red)">${yen(unpaid)}</div></div>${gifts.length ? `<div class="stat"><div class="l">自社贈答（原価）</div><div class="v num" style="color:var(--mut)">${gifts.length}件 ${yen(giftCost)}</div></div>` : ''}${sum('back') ? `<div class="stat"><div class="l">販売店バック（税抜）</div><div class="v num" style="color:var(--amb)">${yen(sum('back'))}</div></div><div class="stat"><div class="l">手元に残る額（税抜）</div><div class="v num">${yen(sum('subtotal') - sum('back'))}</div></div>` : ''}<div class="stat"><div class="l">原価（卸値×重量・概算）</div><div class="v num">${yen(costTotal)}</div></div>${shipCost ? `<div class="stat"><div class="l">送料の原価（概算）</div><div class="v num">${yen(shipCost)}</div></div>` : ''}<div class="stat"><div class="l">粗利（税抜・概算）</div><div class="v num" style="color:${gross < 0 ? 'var(--red)' : 'inherit'}">${yen(gross)}</div></div>${costUnknown ? `<div class="stat" style="grid-column:1/-1"><div class="l" style="color:var(--amb)">※原価が不明な商品があるため、粗利は実際より多く出ています（${costUnknownCount}件）</div></div>` : ''}</div>
       <div class="chips">${chips.map(c => `<button class="${A.st === c ? 'on' : ''}" onclick="Admin.A.st='${c}';Admin.render()">${c === 'all' ? 'すべて' : c === 'メール未' ? '確認メール未送信' : c} ${cnt(c)}</button>`).join('')}</div>
       ${this.billCard(base)}
+      ${this.matchCard()}
       <div class="olist" id="olist">${this.cards(list)}</div>`;
+  },
+  /* ---- 入金の突き合わせ（ネットバンキングの入出金明細から消し込む） ---- */
+  M: { rows: null, busy: false },
+  matchCard() {
+    const unpaid = this.A.orders.filter(o => !o.paid && o.status !== 'キャンセル' && +o.total > 0);
+    const M = this.M;
+    return `<details class="card" id="mt-card" ${M.rows ? 'open' : ''}><summary class="b" style="cursor:pointer">入金の突き合わせ（未入金 ${unpaid.length}件）</summary>
+      <p class="sm mut">ネットバンキングから入出金明細をダウンロードして、ここに貼り付けるか、ファイルを選んでください。金額が一致する未入金の注文を探します。<b>消し込むのは確認してからです。</b></p>
+      <div class="row wrapf" style="margin-bottom:6px">
+        <input type="file" id="mt-file" accept=".csv,.txt" onchange="Admin.matchFile(this)">
+      </div>
+      <textarea class="in" id="mt-text" style="min-height:110px;font-size:13px" placeholder="入出金明細を貼り付け（CSV・タブ区切りどちらでも）"></textarea>
+      <p><button class="btn block" onclick="Admin.matchRun()">照合する</button></p>
+      <div id="mt-out">${this.matchOut()}</div></details>`;
+  },
+  matchOut() {
+    const M = this.M;
+    if (!M.rows) return '';
+    if (!M.rows.length) return '<p class="sm">金額が一致する未入金の注文は見つかりませんでした。明細の期間や、金額が合っているかをご確認ください。</p>';
+    return `<table class="agg"><tr><th>入金日</th><th>振込依頼人</th><th class="right">金額</th><th>紐づける注文</th></tr>
+      ${M.rows.map((x, i) => `<tr${x.row.out ? ' style="opacity:.6"' : ''}>
+        <td>${h(x.row.date || '—')}</td>
+        <td>${h(x.row.name || '—')}${x.row.out ? '<div class="xs" style="color:var(--red)">出金かもしれません</div>' : ''}</td>
+        <td class="n">${yen(x.hits[0].total)}</td>
+        <td><select class="in" onchange="Admin.M.rows[${i}].pick=this.value">
+          <option value="">— 紐づけない —</option>
+          ${x.hits.map(o => `<option value="${h(o.id)}" ${x.pick === o.id ? 'selected' : ''}>${h(o.name)} 様（${h(o.id)}）</option>`).join('')}
+        </select></td></tr>`).join('')}
+      </table>
+      <p class="xs mut">同じ金額の注文が複数あるときは、振込依頼人のお名前を見て選んでください。</p>
+      <p><button class="btn pri block" id="mt-apply" onclick="Admin.matchApply()">選んだ注文を入金済みにする</button></p>`;
+  },
+  matchFile(el) {
+    const f = el.files && el.files[0]; if (!f) return;
+    const fr = new FileReader();
+    fr.onload = () => {
+      let t = '';
+      try { t = new TextDecoder('shift_jis').decode(fr.result); } catch (e) { t = ''; }
+      /* 文字化けしていたらUTF-8で読み直す */
+      if (!t || /\ufffd/.test(t)) { try { t = new TextDecoder('utf-8').decode(fr.result); } catch (e) { t = t || ''; } }
+      const ta = $('#mt-text'); if (ta) ta.value = t;
+      this.matchRun();
+    };
+    fr.readAsArrayBuffer(f);
+  },
+  matchRun() {
+    const ta = $('#mt-text');
+    const text = ta ? ta.value : '';
+    if (!String(text).trim()) return toast('明細を貼り付けてください', true);
+    this.M.rows = matchPayments(parseBankRows(text), this.A.orders);
+    const el = $('#mt-out'); if (el) el.innerHTML = this.matchOut();
+    toast(this.M.rows.length ? this.M.rows.length + '件の候補が見つかりました' : '一致する注文はありませんでした');
+  },
+  async matchApply() {
+    if (this.M.busy) return;
+    const picks = (this.M.rows || []).filter(x => x.pick);
+    if (!picks.length) return toast('紐づける注文を選んでください', true);
+    const ids = picks.map(x => x.pick);
+    if (new Set(ids).size !== ids.length) return toast('同じ注文が2回選ばれています', true);
+    if (!confirm(picks.length + '件を入金済みにします。よろしいですか？')) return;
+    this.M.busy = true;
+    const b = $('#mt-apply'); if (b) { b.disabled = true; b.textContent = '処理中…'; }
+    let done = 0, ng = [];
+    for (const x of picks) {
+      const o = this.A.orders.find(y => y.id === x.pick);
+      if (!o) continue;
+      const order = clone(o);
+      order.paid = true;
+      order.paidAt = x.row.date || today();
+      try {
+        const r = await api('saveOrder', { pass: this.pass(), order });
+        const i = this.A.orders.findIndex(y => y.id === r.order.id);
+        if (i >= 0) this.A.orders[i] = r.order;
+        done++;
+      } catch (e) { ng.push(x.pick + '：' + e.message); }
+    }
+    this.M.busy = false;
+    this.M.rows = null;
+    this.render();
+    toast(ng.length ? done + '件を入金済みにしました（' + ng.length + '件は失敗）' : done + '件を入金済みにしました', !!ng.length);
+    if (ng.length) alert('入金済みにできなかった注文\n' + ng.join('\n'));
   },
   /* ---- お客様へのご請求（発送済み分をイベントごとにまとめる） ---- */
   billList(base) { return (base || []).filter(o => o.status === '発送済' && !isGift(o)).sort((a, b) => a.id < b.id ? -1 : 1); },
