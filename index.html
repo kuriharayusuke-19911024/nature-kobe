@@ -707,7 +707,7 @@ function orderCostOf(o){
 const payLabel = p => p === 'クレジットカード' ? 'クレジットカード' : (p === '現金' || p === '当日現金') ? '現金' : p === '振込' ? '銀行振込' : (p || '');
 /* 自動メール：送信前に内容を見せて確認してから送る */
 async function mailFlow(opt) {
-  const kindName = opt.kind === 'receipt' ? '領収書メール' : '発送メール';
+  const kindName = opt.kind === 'receipt' ? '領収書メール' : opt.kind === 'remind' ? 'お支払いの催促メール' : '発送メール';
   openSheet(`<div class="hd"><button class="x" onclick="closeSheet()">✕</button><div class="t">${kindName}の確認</div></div><div class="bd"><div class="loading">メールを準備しています…</div></div>`);
   let m;
   try { m = await api('mailPreview', { pass: opt.pass, id: opt.id, kind: opt.kind }); }
@@ -1973,7 +1973,7 @@ const Admin = {
     return list.map(o => `<button class="ocard ${o.status === 'キャンセル' ? 'cancel' : ''}" onclick="Admin.open('${o.id}')">
       <div class="top"><span class="nm">${h(o.name)} 様</span><span class="tt num">${yen(o.total)}</span></div>
       <div class="meta">${h(o.id)}　${h(o.memo || o.source || '')}${o.storage ? '　' + h(o.storage) : ''}</div>
-      <div class="chipsr"><span class="chip c-${o.status}">${o.status}</span>${o.paid ? '<span class="chip c-paid">入金済</span>' : '<span class="chip c-unpaid">未入金</span>'}${o.payment ? `<span class="chip c-gray">${h(payLabel(o.payment))}</span>` : ''}${o.receipt ? '<span class="chip c-gray">領収書</span>' : ''}${!o.email ? '<span class="chip c-warn">メールなし</span>' : (o.mail && o.mail.confirm ? '' : '<span class="chip c-gray">確認メール未</span>')}${o.status === '発送済' && o.email && !(o.mail && o.mail.ship) ? '<span class="chip c-warn">発送メール未</span>' : ''}${o.paid && o.email && !(o.mail && (o.mail.receipt || o.mail.paid)) ? '<span class="chip c-warn">領収書メール未</span>' : ''}${(o.checks || '').trim() ? '<span class="chip c-warn">要確認</span>' : ''}${Admin.perkChip(o)}</div>
+      <div class="chipsr"><span class="chip c-${o.status}">${o.status}</span>${o.paid ? '<span class="chip c-paid">入金済</span>' : '<span class="chip c-unpaid">未入金</span>'}${o.payment ? `<span class="chip c-gray">${h(payLabel(o.payment))}</span>` : ''}${o.receipt ? '<span class="chip c-gray">領収書</span>' : ''}${!o.email ? '<span class="chip c-warn">メールなし</span>' : (o.mail && o.mail.confirm ? '' : '<span class="chip c-gray">確認メール未</span>')}${o.status === '発送済' && o.email && !(o.mail && o.mail.ship) ? '<span class="chip c-warn">発送メール未</span>' : ''}${o.paid && o.email && !(o.mail && (o.mail.receipt || o.mail.paid)) ? '<span class="chip c-warn">領収書メール未</span>' : ''}${o.mail && o.mail.remind && !o.paid ? '<span class="chip c-gray">催促メール済</span>' : ''}${(o.checks || '').trim() ? '<span class="chip c-warn">要確認</span>' : ''}${Admin.perkChip(o)}</div>
       <div class="items">${h((o.items || []).map(i => i.name.replace(/^\S+\s/, '') + ' ' + gl(i.g) + (i.count > 1 ? '×' + i.count : '')).join('、'))}</div></button>`).join('');
   },
   /* ---- 注文の編集 ---- */
@@ -2036,7 +2036,7 @@ const Admin = {
       <div class="card"><h3>発送</h3>
         <div class="g2"><div>${fld('shipDate', '発送日', { type: 'date' })}</div><div><label class="f">配送業者</label><select class="in" onchange="Admin.setE('carrier',this.value)">${CARRIERS.map(c => `<option ${E.carrier === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div></div>
         ${fld('tracking', '伝票番号', { ph: '精肉店が入力します' })}
-        <div class="row wrapf" style="margin-top:10px"><label class="tog"><input type="checkbox" ${E.mail.confirm ? 'checked' : ''} onchange="Admin.setE('mail.confirm',this.checked)">確認メール送信済み</label><label class="tog"><input type="checkbox" ${E.mail.ship ? 'checked' : ''} onchange="Admin.setE('mail.ship',this.checked)">発送メール送信済み</label><label class="tog"><input type="checkbox" ${E.mail.receipt || E.mail.paid ? 'checked' : ''} onchange="Admin.setE('mail.receipt',this.checked)">領収書メール送信済み</label></div>
+        <div class="row wrapf" style="margin-top:10px"><label class="tog"><input type="checkbox" ${E.mail.confirm ? 'checked' : ''} onchange="Admin.setE('mail.confirm',this.checked)">確認メール送信済み</label><label class="tog"><input type="checkbox" ${E.mail.ship ? 'checked' : ''} onchange="Admin.setE('mail.ship',this.checked)">発送メール送信済み</label><label class="tog"><input type="checkbox" ${E.mail.receipt || E.mail.paid ? 'checked' : ''} onchange="Admin.setE('mail.receipt',this.checked)">領収書メール送信済み</label><label class="tog"><input type="checkbox" ${E.mail.remind ? 'checked' : ''} onchange="Admin.setE('mail.remind',this.checked)">催促メール送信済み</label></div>
       </div>
       <div class="card"><h3>社内メモ</h3>
         <label class="f">要確認（解決したら消してください）</label><textarea class="in" oninput="Admin.setE('checks',this.value)">${h(E.checks)}</textarea>
@@ -2046,7 +2046,7 @@ const Admin = {
       </div>
     </div>
     <div class="ft"><button class="btn pri" style="flex:1" id="savebtn" onclick="Admin.saveE()">保存</button>
-      ${E.id ? `<button class="btn" onclick="Admin.mail('confirm')">確認メール</button><button class="btn" onclick="Admin.autoMail('ship')">発送メール送信</button><button class="btn" onclick="Admin.autoMail('receipt')">領収書メール送信</button><button class="btn" onclick="Admin.receipt()">領収書PDF</button><button class="btn danger" onclick="Admin.askDelOrder()">削除</button>` : ''}</div>`);
+      ${E.id ? `<button class="btn" onclick="Admin.mail('confirm')">確認メール</button><button class="btn" onclick="Admin.autoMail('ship')">発送メール送信</button><button class="btn" onclick="Admin.autoMail('remind')">お支払いの催促メール送信</button><button class="btn" onclick="Admin.autoMail('receipt')">領収書メール送信</button><button class="btn" onclick="Admin.receipt()">領収書PDF</button><button class="btn danger" onclick="Admin.askDelOrder()">削除</button>` : ''}</div>`);
   },
   perkOf(o) { const e = this.A.events.find(x => x.id === o.eventId); return e ? perkFor(parsePerks(e.perks), o.subtotal).cur : null; },
   perkChip(o) { const p = this.perkOf(o); return p && o.status !== 'キャンセル' ? `<span class="chip" style="background:var(--goldl);color:#7a5a12">🍷${yen(p.val)}相当</span>` : ''; },
@@ -2085,6 +2085,8 @@ const Admin = {
   async autoMail(kind) {
     if (kind === 'ship' && (!this.E.shipDate || !this.E.tracking)) { toast('発送日と伝票番号を入れてください', true); return; }
     if (kind === 'receipt' && !this.E.paid) { toast('先に「入金済み」にしてください', true); return; }
+    if (kind === 'remind' && this.E.paid) { toast('すでに入金済みです', true); return; }
+    if (kind === 'remind' && !this.E.email) { toast('メールアドレスが登録されていません', true); return; }
     if (!(await this.saveE(true))) return;
     mailFlow({ pass: this.pass(), id: this.E.id, kind, onSent: o => this.afterMail(o), onCancel: () => this.renderEdit() });
   },
