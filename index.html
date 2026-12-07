@@ -1708,7 +1708,7 @@ const Customer = {
   /* お歳暮は冷凍でのお届けのみ（碓永さん 2026-11-16） */
   frozenOnly() { return shipFreeEvent(this.C.eid); },
   renderInfo() {
-    if (this.bankOnly()) this.C.info.payment = '振込';
+    if (this.bankOnly() || isBtobEvent(this.C.eid)) this.C.info.payment = '振込';
     if (this.frozenOnly()) this.C.info.storage = '冷凍';
     if (roomTempEvent(this.C.eid)) this.C.info.storage = '常温';
     const f = this.C.info;
@@ -1789,7 +1789,7 @@ const Customer = {
       <dt>お届け先</dt><dd>${f.shipOn ? `${h(f.shipName)} 様<br>〒${h(f.shipZip)} ${h(f.shipAddress)}${f.shipPhone ? '<br>' + h(f.shipPhone) : ''}` : 'ご住所と同じ'}</dd>
       ${shipFreeEvent(C.eid) ? `<dt>のし</dt><dd>${f.noshi ? h(f.noshiType) + '／' + h(f.noshiName || f.name) : '付けない'}</dd><dt>お届け希望日</dt><dd>${f.hopeDate ? h(jdate(f.hopeDate)) : '指定なし'}</dd>` : ''}
       ${isBtobEvent(C.eid) ? `<dt>ご希望の納品日</dt><dd>${f.hopeDate ? h(jdate(f.hopeDate)) : '指定なし'}</dd>` : ''}
-      <dt>保存状態</dt><dd>${h(f.storage)}</dd><dt>お支払い</dt><dd>${this.bankOnly() ? '銀行振込（ご注文後にご案内する口座へお振込み）' : h(payLabel(f.payment)) + '（この場でお支払い）'}</dd>
+      <dt>保存状態</dt><dd>${h(f.storage)}</dd><dt>お支払い</dt><dd>${isBtobEvent(this.C.eid) ? '後払い（銀行振込）・発送後にご請求' : this.bankOnly() ? '銀行振込（ご注文後にご案内する口座へお振込み）' : h(payLabel(f.payment)) + '（この場でお支払い）'}</dd>
       <dt>領収書</dt><dd>${f.receipt ? '必要（宛名：' + h(f.receiptTo || f.name) + ' 様）' : '不要'}</dd>
       ${f.note ? `<dt>備考</dt><dd>${h(f.note)}</dd>` : ''}</dl>
       <button class="btn sm" onclick="Customer.go(2)" style="margin-top:10px">お客様情報を変更</button></div>
