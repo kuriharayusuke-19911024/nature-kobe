@@ -2465,9 +2465,9 @@ const Admin = {
         const bk = n.reduce((a, o) => a + (+o.back || 0), 0), sb = n.reduce((a, o) => a + o.subtotal, 0);
         return `<div class="card"><div class="row"><div class="grow"><b>${h(e.name)}</b><div class="sm mut">${h(jdate(e.date))}　${h(e.venue)}　注文 ${n.length}件 ${yen(n.reduce((a, o) => a + o.total, 0))}</div>
           ${parsePerks(e.perks).length ? `<div class="sm" style="margin-top:4px">🍷 特典：${parsePerks(e.perks).map(p => { const c = n.filter(o => { const r = perkFor(parsePerks(e.perks), o.subtotal).cur; return r && r.min === p.min; }).length; return `${yen(p.val)}相当 ${c}件`; }).join('／')}</div>` : ''}
-          ${+e.markup ? `<div class="sm" style="margin-top:4px"><span class="chip c-warn">上乗せ${+e.markup}%</span> 販売店：${h(e.partner || '（未入力）')}　バック ${yen(bk)}（税抜）／手元 ${yen(sb - bk)}${bk ? `　<a href="javascript:void 0" onclick="Admin.copyBack('${h(e.id)}')">バック明細をコピー</a>` : ''}</div>` : ''}</div>
+          ${+e.markup ? `<div class="sm" style="margin-top:4px"><span class="chip c-warn">上乗せ${+e.markup}%</span> 販売店：${h(e.partner || '（未入力）')}　バック ${yen(bk)}（税抜）／手元 ${yen(sb - bk)}${bk ? `　<a href="javascript:void 0" onclick="Admin.copyBack('${h(e.id)}')">バック明細をコピー</a>` : ''}</div>` : ''}
           ${e.kai ? `<div class="sm" style="margin-top:4px"><span class="chip c-warn">🍽 主催の会　参加費 ${yen(+e.fee || 0)}／名</span>　申込 ${n.reduce((a, o) => a + (+o.people || 0), 0)}名（受付済み ${n.filter(o => o.paid).reduce((a, o) => a + (+o.people || 0), 0)}名）</div>` : ''}
-          ${e.card ? `<div class="sm" style="margin-top:4px"><span class="chip c-warn">💳 カード決済あり ＋${evCardRate(e)}%</span></div>` : ''}</div>
+          ${e.card ? `<div class="sm" style="margin-top:4px"><span class="chip c-warn">💳 カード決済あり ＋${evCardRate(e)}%</span></div>` : ''}</div></div>
           <span class="chip ${e.open ? 'c-paid' : 'c-gray'}">${e.open ? '受付中' : '受付終了'}</span></div>
           <div class="urlbox">${h(url)}</div>
           <div class="row wrapf"><button class="btn sm" onclick="copy('${h(url)}','URLを')">URLをコピー</button><button class="btn sm" onclick="Admin.qr('${h(e.id)}')">QRコード</button><a class="btn sm" href="${h(url)}" target="_blank" rel="noopener">注文画面を開く</a>
