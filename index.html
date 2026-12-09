@@ -433,7 +433,9 @@ function parseBankRows(text) {
 }
 /* 入金行と未入金の注文を、金額で突き合わせる */
 function matchPayments(rows, orders) {
-  const unpaid = (orders || []).filter(o => !o.paid && o.status !== 'キャンセル' && +o.total > 0);
+  /* 会（参加費制）は当日現金・カードで振込が発生しないので、突き合わせの対象にしない。
+     参加費はきりのいい金額になりやすく、振込明細と偶然一致して誤って入金済みにしてしまうため */
+  const unpaid = (orders || []).filter(o => !o.paid && o.status !== 'キャンセル' && +o.total > 0 && !o.kai);
   const used = {};
   return (rows || []).map(r => {
     const hit = [];
@@ -2019,10 +2021,10 @@ const Admin = {
   /* ---- 入金の突き合わせ（ネットバンキングの入出金明細から消し込む） ---- */
   M: { rows: null, busy: false },
   matchCard() {
-    const unpaid = this.A.orders.filter(o => !o.paid && o.status !== 'キャンセル' && +o.total > 0);
+    const unpaid = this.A.orders.filter(o => !o.paid && o.status !== 'キャンセル' && +o.total > 0 && !o.kai);
     const M = this.M;
     return `<details class="card" id="mt-card" ${M.rows ? 'open' : ''}><summary class="b" style="cursor:pointer">入金の突き合わせ（未入金 ${unpaid.length}件）</summary>
-      <p class="sm mut">ネットバンキングから入出金明細をダウンロードして、ここに貼り付けるか、ファイルを選んでください。金額が一致する未入金の注文を探します。<b>消し込むのは確認してからです。</b></p>
+      <p class="sm mut">ネットバンキングから入出金明細をダウンロードして、ここに貼り付けるか、ファイルを選んでください。金額が一致する未入金の注文を探します。会（参加費制）は当日のお支払いなので対象外です。<b>消し込むのは確認してからです。</b></p>
       <div class="row wrapf" style="margin-bottom:6px">
         <input type="file" id="mt-file" accept=".csv,.txt" onchange="Admin.matchFile(this)">
       </div>
