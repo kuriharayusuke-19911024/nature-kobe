@@ -1900,11 +1900,13 @@ const Customer = {
       ${isBtobEvent(C.eid)
         ? `<div class="card"><p style="margin:0">ただいま在庫を確認しております。<br>お受けできるかが決まりしだい、<b>${h(o.email)}</b> へご連絡いたします。<br class="sm">この時点ではまだ確定ではございませんので、あらかじめご了承ください。</p>
           <p class="sm mut" style="margin:10px 0 0">お支払いは<b>後払い</b>です。発送後に、加工後の実重量で確定した金額をご請求いたします。表示の金額はご注文時点の目安です。</p></div>`
+        : isKai(C.ev)
+        ? `<div class="card"><p style="margin:0">お申し込みの確認メールを <b>${h(o.email)}</b> にお送りします。<br>当日は会場でお待ちしております。</p></div>`
         : `<div class="card"><p style="margin:0" data-i18n="doneMail">ご注文の確認メールを <b data-v>${h(o.email)}</b> にお送りします。<br>${h(C.S.deliveryNote || '')}発送の際は伝票番号をメールでお知らせします。</p></div>`}
       ${shipFreeEvent(C.eid) || (o.shipTo && o.shipTo.on) ? `<div class="card"><h3>続けて別の方に贈る</h3>
         <p class="sm" style="margin:0 0 10px" data-i18n="againNote">お届け先が複数ある場合は、下のボタンから続けてご注文いただけます。<br><b>お名前・ご連絡先の入力は不要です</b>（お届け先だけご入力ください）。</p>
         <button class="btn pri block" onclick="Customer.again()">同じ内容で別の方に贈る</button></div>` : ''}
-      <p class="xs mut">${this.sellerLine()}</p><p class="center"><button class="btn block" onclick="location.reload()">続けて別の注文をする</button></p></div>`;
+      ${isKai(C.ev) ? '' : `<p class="xs mut">${this.sellerLine()}</p>`}<p class="center"><button class="btn block" onclick="location.reload()">${isKai(C.ev) ? '続けて別の方を申し込む' : '続けて別の注文をする'}</button></p></div>`;
   }
 };
 
@@ -2157,7 +2159,7 @@ const Admin = {
       <div class="top"><span class="nm">${h(o.name)} 様</span><span class="tt num">${yen(o.total)}</span></div>
       <div class="meta">${h(o.id)}　${h(o.memo || o.source || '')}${o.storage ? '　' + h(o.storage) : ''}</div>
       <div class="chipsr"><span class="chip c-${o.status}">${o.status}</span>${o.paid ? '<span class="chip c-paid">入金済</span>' : '<span class="chip c-unpaid">未入金</span>'}${o.payment ? `<span class="chip c-gray">${h(payLabel(o.payment))}</span>` : ''}${o.receipt ? '<span class="chip c-gray">領収書</span>' : ''}${!o.email ? '<span class="chip c-warn">メールなし</span>' : (o.mail && o.mail.confirm ? '' : '<span class="chip c-gray">確認メール未</span>')}${o.status === '発送済' && o.email && !(o.mail && o.mail.ship) ? '<span class="chip c-warn">発送メール未</span>' : ''}${o.paid && o.email && !(o.mail && (o.mail.receipt || o.mail.paid)) ? '<span class="chip c-warn">領収書メール未</span>' : ''}${o.mail && o.mail.remind && !o.paid ? '<span class="chip c-gray">催促メール済</span>' : ''}${(o.checks || '').trim() ? '<span class="chip c-warn">要確認</span>' : ''}${Admin.perkChip(o)}</div>
-      <div class="items">${h((o.items || []).map(i => i.name.replace(/^\S+\s/, '') + ' ' + gl(i.g) + (i.count > 1 ? '×' + i.count : '')).join('、'))}</div></button>`).join('');
+      <div class="items">${o.kai ? `ご参加 ${Math.max(0, +o.people || 0)}名` : h((o.items || []).map(i => i.name.replace(/^\S+\s/, '') + ' ' + gl(i.g) + (i.count > 1 ? '×' + i.count : '')).join('、'))}</div></button>`).join('');
   },
   /* ---- 注文の編集 ---- */
   newOrder(eid) {
@@ -2200,8 +2202,8 @@ const Admin = {
         ${E.paid ? fld('paidAt', '入金日', { type: 'date' }) : ''}
       </div>
       ${E.kai ? `<div class="card"><h3>ご参加</h3>
-        <div class="g2"><div><label class="f">人数</label><input class="in" type="number" inputmode="numeric" value="${h(+E.people || 0)}" oninput="Admin.setE('people',this.value,1)"></div>
-        <div><label class="f">参加費（税込・お一人さま）</label><input class="in" type="number" inputmode="numeric" value="${h(+E.fee || 0)}" oninput="Admin.setE('fee',this.value,1)"></div></div>
+        <div class="g2"><div><label class="f">人数</label><input class="in" type="number" inputmode="numeric" value="${h(+E.people || 0)}" oninput="Admin.setE('people',this.value)"></div>
+        <div><label class="f">参加費（税込・お一人さま）</label><input class="in" type="number" inputmode="numeric" value="${h(+E.fee || 0)}" oninput="Admin.setE('fee',this.value)"></div></div>
         <table class="summary" style="margin-top:12px" id="etot"><tr class="g"><td>合計（税込）</td><td class="right num">${yen(t.total)}</td></tr></table>
         <p class="hint">参加費は税込でそのまま計上します（消費税・送料の計算はしません）。</p>
       </div>` : `<div class="card"><h3>商品</h3>
@@ -2220,20 +2222,22 @@ const Admin = {
       </div>`}
       <div class="card"><h3>${E.kai ? 'お申し込み者さま' : 'お客様'}</h3>
         ${fld('name', 'お名前')}${fld('email', 'メールアドレス', { type: 'email' })}${fld('phone', '電話番号', { type: 'tel' })}
-        <div class="g2"><div>${fld('zip', '郵便番号')}</div><div><label class="f">&nbsp;</label><button class="btn" onclick="Admin.zipE('zip','address')">住所を自動入力</button></div></div>${fld('address', 'ご住所')}
+        ${E.kai ? '' : `<div class="g2"><div>${fld('zip', '郵便番号')}</div><div><label class="f">&nbsp;</label><button class="btn" onclick="Admin.zipE('zip','address')">住所を自動入力</button></div></div>${fld('address', 'ご住所')}
         <label class="tog"><input type="checkbox" ${E.shipTo.on ? 'checked' : ''} onchange="Admin.setE('shipTo.on',this.checked,1)">別の住所に送る</label>
         ${E.shipTo.on ? `${fld('shipTo.name', 'お届け先のお名前')}${fld('shipTo.phone', 'お届け先の電話')}${fld('shipTo.zip', 'お届け先の郵便番号')}${fld('shipTo.address', 'お届け先の住所')}` : ''}
-        <label class="f">保存状態</label>${segE('storage', roomTempEvent(E.eventId) ? ['常温'] : ['冷凍', '冷蔵'])}
+        <label class="f">保存状態</label>${segE('storage', roomTempEvent(E.eventId) ? ['常温'] : ['冷凍', '冷蔵'])}`}
         <label class="tog"><input type="checkbox" ${E.receipt ? 'checked' : ''} onchange="Admin.setE('receipt',this.checked,1)">領収書が必要</label>
-        <label class="tog"><input type="checkbox" ${E.noBack ? 'checked' : ''} onchange="Admin.setE('noBack',this.checked,1)">販売店バックなし（個人販売）</label>
+        ${E.kai ? '' : `<label class="tog"><input type="checkbox" ${E.noBack ? 'checked' : ''} onchange="Admin.setE('noBack',this.checked,1)">販売店バックなし（個人販売）</label>`}
         ${E.receipt ? fld('receiptTo', '領収書の宛名', { ph: E.name }) : ''}
         <label class="f">備考（お客様から）</label><textarea class="in" oninput="Admin.setE('note',this.value)">${h(E.note)}</textarea>
       </div>
-      <div class="card"><h3>発送</h3>
+      ${E.kai ? `<div class="card"><h3>メール</h3>
+        <div class="row wrapf"><label class="tog"><input type="checkbox" ${E.mail.confirm ? 'checked' : ''} onchange="Admin.setE('mail.confirm',this.checked)">確認メール送信済み</label><label class="tog"><input type="checkbox" ${E.mail.receipt ? 'checked' : ''} onchange="Admin.setE('mail.receipt',this.checked)">領収書メール送信済み</label></div>
+      </div>` : `<div class="card"><h3>発送</h3>
         <div class="g2"><div>${fld('shipDate', '発送日', { type: 'date' })}</div><div><label class="f">配送業者</label><select class="in" onchange="Admin.setE('carrier',this.value)">${CARRIERS.map(c => `<option ${E.carrier === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div></div>
         ${fld('tracking', '伝票番号', { ph: '精肉店が入力します' })}
         <div class="row wrapf" style="margin-top:10px"><label class="tog"><input type="checkbox" ${E.mail.confirm ? 'checked' : ''} onchange="Admin.setE('mail.confirm',this.checked)">確認メール送信済み</label><label class="tog"><input type="checkbox" ${E.mail.ship ? 'checked' : ''} onchange="Admin.setE('mail.ship',this.checked)">発送メール送信済み</label><label class="tog"><input type="checkbox" ${E.mail.receipt || E.mail.paid ? 'checked' : ''} onchange="Admin.setE('mail.receipt',this.checked)">領収書メール送信済み</label><label class="tog"><input type="checkbox" ${E.mail.remind ? 'checked' : ''} onchange="Admin.setE('mail.remind',this.checked)">催促メール送信済み</label></div>
-      </div>
+      </div>`}
       <div class="card"><h3>社内メモ</h3>
         <label class="f">要確認（解決したら消してください）</label><textarea class="in" oninput="Admin.setE('checks',this.value)">${h(E.checks)}</textarea>
         <label class="f">メモ</label><input class="in" value="${h(E.memo)}" oninput="Admin.setE('memo',this.value)">
@@ -2242,7 +2246,7 @@ const Admin = {
       </div>
     </div>
     <div class="ft"><button class="btn pri" style="flex:1" id="savebtn" onclick="Admin.saveE()">保存</button>
-      ${E.id ? `<button class="btn" onclick="Admin.mail('confirm')">確認メール</button><button class="btn" onclick="Admin.autoMail('ship')">発送メール送信</button><button class="btn" onclick="Admin.autoMail('remind')">お支払いの催促メール送信</button><button class="btn" onclick="Admin.autoMail('receipt')">領収書メール送信</button><button class="btn" onclick="Admin.receipt()">領収書PDF</button><button class="btn danger" onclick="Admin.askDelOrder()">削除</button>` : ''}</div>`);
+      ${E.id ? `<button class="btn" onclick="Admin.mail('confirm')">確認メール</button>${E.kai ? '' : `<button class="btn" onclick="Admin.autoMail('ship')">発送メール送信</button><button class="btn" onclick="Admin.autoMail('remind')">お支払いの催促メール送信</button>`}<button class="btn" onclick="Admin.autoMail('receipt')">領収書メール送信</button><button class="btn" onclick="Admin.receipt()">領収書PDF</button><button class="btn danger" onclick="Admin.askDelOrder()">削除</button>` : ''}</div>`);
   },
   perkOf(o) { const e = this.A.events.find(x => x.id === o.eventId); return e ? perkFor(parsePerks(e.perks), o.subtotal).cur : null; },
   perkChip(o) { const p = this.perkOf(o); return p && o.status !== 'キャンセル' ? `<span class="chip" style="background:var(--goldl);color:#7a5a12">🍷${yen(p.val)}相当</span>` : ''; },
@@ -2255,7 +2259,7 @@ const Admin = {
     ks.slice(0, -1).forEach(k => { o[k] = o[k] || {}; o = o[k]; });
     o[ks[ks.length - 1]] = v;
     if (path === 'eventId') { this.E.markup = this.evMarkup(v); this.E.cardRate = this.evCard(v); return this.rerenderEdit(); }
-    if (path === 'shipping' || path === 'taxRate') this.updTot();
+    if (path === 'shipping' || path === 'taxRate' || path === 'people' || path === 'fee') this.updTot();
     if (re) this.rerenderEdit();
   },
   rerenderEdit() { const s = $('#sheet').scrollTop; this.renderEdit(); $('#sheet').scrollTop = s; },
@@ -2287,7 +2291,8 @@ const Admin = {
     mailFlow({ pass: this.pass(), id: this.E.id, kind, onSent: o => this.afterMail(o), onCancel: () => this.renderEdit() });
   },
   afterMail(o) { const i = this.A.orders.findIndex(x => x.id === o.id); if (i >= 0) this.A.orders[i] = o; this.E = clone(o); this.E.shipTo = this.E.shipTo || { on: false }; this.E.mail = this.E.mail || {}; this.render(); this.renderEdit(); },
-  updTot() { const el = $('#etot'); if (el) el.innerHTML = this.totHtml(this.calcE()); },
+  updTot() { const el = $('#etot'); if (!el) return; const t = this.calcE();
+    el.innerHTML = this.E.kai ? `<tr class="g"><td>合計（税込）</td><td class="right num">${yen(t.total)}</td></tr>` : this.totHtml(t); },
   setItem(i, k, v, re) {
     const it = this.E.items[i];
     if (k === 'pid') { it.pid = v; const p = this.prodsFor(this.E.eventId).find(x => x.id === v); if (p) { it.basePrice = p.price; delete it.unitPrice; it.name = p.cat + ' ' + p.name; it.variable = p.variable; } }
@@ -2395,7 +2400,7 @@ const Admin = {
   renderHatchu() {
     const A = this.A;
     A.hEv = A.hEv || (A.ev !== 'all' ? A.ev : (A.events[0] || {}).id);
-    const list = A.orders.filter(o => o.eventId === A.hEv && o.status === '受付');
+    const list = A.orders.filter(o => o.eventId === A.hEv && o.status === '受付' && !o.kai);
     A.hSel = A.hSel && A.hSelEv === A.hEv ? A.hSel.filter(id => list.some(o => o.id === id)) : list.map(o => o.id);
     A.hSelEv = A.hEv;
     const sel = list.filter(o => A.hSel.includes(o.id));
