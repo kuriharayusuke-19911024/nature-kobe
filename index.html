@@ -2699,7 +2699,8 @@ const Shop = {
     return `<div class="card" id="sc-${o.id}"><div class="row wrapf"><b style="font-size:17px">${h(shipName(o))} 様</b><span class="store ${o.storage || 'none'}">${h(o.storage || '保存状態 未定')}</span><span class="chip c-${o.status}">${o.status === '発注済' ? '未発送' : '発送済'}</span>${o.shipMailSent ? '<span class="chip c-paid">発送メール送信済</span>' : ''}</div>
       <div class="xs mut">${h(o.id)}　${h(evn)}${o.shipTo && o.shipTo.on ? `　（ご注文者：${h(o.name)} 様）` : ''}</div>
       <div style="margin:8px 0" class="sm">${h(shipAddr(o))}<br>TEL ${h(shipTel(o) || '（なし）')}</div>
-      <table class="agg">${o.items.map((i, k) => `<tr><td>${h(i.name)}${i.note ? `<div class="xs mut">${h(i.note)}</div>` : ''}</td><td class="n">${gl(i.g)} × ${i.count}${o.btob ? `<div style="margin-top:3px"><input class="in" style="max-width:110px;display:inline-block" type="number" inputmode="numeric" min="0" step="10" aria-label="実重量（g）" id="ag-${h(o.id)}-${k}" value="${i.aG || ''}" placeholder="${(+i.g || 0) * (+i.count || 0)}"><span class="lb">g 実測</span></div>` : ''}</td></tr>`).join('')}${(o.extras || []).map(x => `<tr><td colspan="2">${h(x.name)}</td></tr>`).join('')}</table>
+      <table class="agg">${o.items.map((i, k) => `<tr><td>${h(i.name)}${i.note ? `<div class="xs mut">${h(i.note)}</div>` : ''}</td><td class="n">${gl(i.g)} × ${i.count}${o.btob ? `<div style="margin-top:3px"><input class="in" style="max-width:110px;display:inline-block" type="number" inputmode="numeric" min="0" step="10" aria-label="実重量（g）" id="ag-${h(o.id)}-${k}" value="${i.aG || ''}" placeholder="${(+i.g || 0) * (+i.count || 0)}" oninput="Shop.updBill('${h(o.id)}')"><span class="lb">g 実測</span></div>` : ''}</td></tr>`).join('')}${(o.extras || []).map(x => `<tr><td colspan="2">${h(x.name)}</td></tr>`).join('')}</table>
+      ${o.btob ? `<div id="sb-${o.id}">${this.billRow(o)}</div>` : ''}
       ${o.btob ? '<p class="xs mut" style="margin:4px 0 0">加工後の実重量（g）を入れてください。空欄ならご注文どおりの重量で請求します。この重量で金額が確定し、納品書としてお客様へメールが届きます。</p>' : ''}
       ${o.note ? `<div class="warnbox">備考：${h(o.note)}</div>` : ''}
       <div class="g2" style="margin-top:6px"><div><label class="f">発送日</label><input class="in" type="date" id="sd-${o.id}" value="${h(o.shipDate)}"></div>
@@ -2709,6 +2710,31 @@ const Shop = {
       ${o.status === '発送済' && o.hasEmail && !o.shipMailSent ? `<p><button class="btn gold block" onclick="Shop.mail('${o.id}')">お客様に発送メールを送る</button></p>` : ''}
       ${!o.hasEmail ? '<p class="xs mut">この注文はメールアドレスがないため、お客様への連絡はNATURE KOBEから行います。</p>' : ''}</div>`;
   },
+  /* 業務用1件ぶんの、NATURE KOBE へのご請求額（お肉代＋送料）。実重量を打つたびに出し直す */
+  billOne(o, live) {
+    let sub = 0, unknown = 0, g = 0;
+    (o.items || []).forEach((i, k) => {
+      const el = live ? $('#ag-' + o.id + '-' + k) : null;
+      const ag = el && +el.value > 0 ? +el.value : (+i.aG > 0 ? +i.aG : 0);
+      const w = ag || (+i.g || 0) * (+i.count || 0);
+      g += w;
+      const unit = i.cost !== '' && i.cost != null ? +i.cost : costOfName(o.eventId, i.name);
+      if (unit == null) unknown++; else sub += Math.round(unit * w / 1000);
+    });
+    const st = o.shipTo && o.shipTo.on;
+    const ship = areaShipCost(st ? o.shipTo.zip : o.zip, st ? o.shipTo.address : o.address, g);
+    return { sub: sub, ship: ship, g: g, unknown: unknown, total: sub + ship };
+  },
+  billRow(o, live) {
+    const b = this.billOne(o, live);
+    return `<table class="agg" style="margin-top:6px">
+      <tr><td>お肉代（仕切り・税抜）<div class="xs mut">合計 ${gl(b.g)}</div></td><td class="n">${yen(b.sub)}</td></tr>
+      <tr><td>送料（実費）</td><td class="n">${b.ship ? yen(b.ship) : '—'}</td></tr>
+      <tr><td class="b">NATURE KOBE へのご請求（税抜）</td><td class="n b">${yen(b.total)}</td></tr></table>
+      ${b.unknown ? `<div class="warnbox">単価が分からない商品が ${b.unknown}件あります。金額に入っていないので、手で足してください。</div>` : ''}
+      ${b.ship ? '' : '<p class="xs mut" style="margin:4px 0 0">送料はお届け先から出しています。出ない場合は別途ご連絡ください。</p>'}`;
+  },
+  updBill(id) { const o = (this.D.orders || []).find(x => x.id === id); const el = $('#sb-' + id); if (o && el) el.innerHTML = this.billRow(o, true); },
   /* ---- NATURE KOBE へのご請求（発送済み分をイベントごとにまとめる） ---- */
   shipped(list) { return (list || []).filter(o => o.status === '発送済').sort((a, b) => a.id < b.id ? -1 : 1); },
   bill(list) {
