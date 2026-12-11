@@ -772,8 +772,19 @@ function costOfName(eventId, name){
   const v = t[name];
   return v == null || v === '' || isNaN(v) ? null : +v;
 }
+/* いま画面に読み込んでいるイベントから、その会の原価（1人あたり）を引く */
+function eventKaiCosts(eid){
+  try { const e = (Admin.A.events || []).find(x => x.id === eid); if (e && (e.kaiCosts || []).length) return e.kaiCosts; } catch (err) {}
+  try { const e = (Shop.D.events || []).find(x => x.id === eid); if (e && (e.kaiCosts || []).length) return e.kaiCosts; } catch (err) {}
+  return [];
+}
 // 注文ひとつの原価（円）と、原価が不明な商品の有無
 function orderCostOf(o){
+  /* 会（参加費制）は商品の明細がない。原価は「1人あたりの払戻し × 人数」 */
+  if (o && o.kai) {
+    const list = (o.kaiCosts || []).length ? o.kaiCosts : eventKaiCosts(o.eventId);
+    return { cost: Math.round(kaiCostPer(list) * (+o.people || 0)), unknown: false };
+  }
   let cost = 0, unknown = false;
   (o.items || []).forEach(i => {
     // 販売会ごとの追加商品は、注文に原価（cost）が入っている。それ以外は商品の原価表を使う
