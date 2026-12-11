@@ -349,6 +349,8 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:14px 0}
 .plink{display:inline-block;margin:4px 8px 4px 0;padding:8px 14px;border-radius:999px;background:var(--gl);color:var(--g);font-weight:700;text-decoration:none;font-size:14px}
 .igbtn{display:inline-block;padding:10px 18px;border-radius:999px;border:1px solid var(--g);color:var(--g);text-decoration:none;font-weight:700;font-size:14px;background:#fff}
 .smenu-sub{font-size:12px;color:var(--mut);font-weight:400;margin-left:4px}
+.verbar{display:flex;align-items:center;gap:8px;padding:5px 12px;background:#f1efe9;border-bottom:1px solid #e3dfd4}
+.verbar .btn{padding:3px 10px;font-size:12px}
 </style>
 </head>
 <body>
@@ -581,7 +583,38 @@ function qrPrint() {
 function openSheet(html) { $('#sheet').innerHTML = html; $('#ov').hidden = false; document.body.style.overflow = 'hidden'; $('#sheet').scrollTop = 0; }
 function closeSheet() { $('#ov').hidden = true; document.body.style.overflow = ''; }
 function brandBar(title, right, tabs) {
-  return `${DEMO ? '<div class="demo">プレビュー（デモデータ）：ここでの操作は保存されません</div>' : ''}<div class="topbar"><div class="tin"><div class="logo">NATURE <span>KOBE</span></div><div class="ttl">${h(title)}</div><div class="sp"></div>${right || ''}</div>${tabs || ''}</div>`;
+  return `${DEMO ? '<div class="demo">プレビュー（デモデータ）：ここでの操作は保存されません</div>' : ''}<div class="topbar"><div class="tin"><div class="logo">NATURE <span>KOBE</span></div><div class="ttl">${h(title)}</div><div class="sp"></div>${right || ''}</div>${tabs || ''}</div>${verBar()}`;
+}
+/* アプリの版（配信されたファイルの更新時刻）。押して取り直したか分かるように出す */
+function appVer() {
+  try { const d = new Date(document.lastModified); if (isNaN(+d)) return '';
+    const p = n => String(n).padStart(2, '0');
+    return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  } catch (e) { return ''; }
+}
+function verBar() {
+  const v = appVer();
+  return `<div class="verbar"><span class="xs mut">版 ${h(v || '—')}</span>
+    <span class="xs" id="appnew" style="display:none;color:var(--gold);font-weight:700">新しい版があります</span>
+    <span style="flex:1"></span>
+    <button class="btn sm" onclick="hardReload()">⟳ 最新に更新</button></div>`;
+}
+/* キャッシュを捨てて、アプリそのものを取り直す */
+async function hardReload() {
+  try { if (window.caches && caches.keys) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } } catch (e) {}
+  try { if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.unregister())); } } catch (e) {}
+  try { const u = new URL(location.href); u.searchParams.set('_v', String(Date.now())); location.replace(u.toString()); }
+  catch (e) { location.reload(); }
+}
+/* 配信されている版の方が新しければ知らせる（押すべきときだけ出す） */
+async function checkAppUpdate() {
+  try {
+    const r = await fetch(location.pathname + '?_c=' + Date.now(), { cache: 'no-store' });
+    const lm = r.headers.get('last-modified'); if (!lm) return;
+    const server = new Date(lm), here = new Date(document.lastModified);
+    if (isNaN(+server) || isNaN(+here)) return;
+    if (server.getTime() - here.getTime() > 60000) { const el = $('#appnew'); if (el) el.style.display = ''; }
+  } catch (e) {}
 }
 /* 量の選択肢：全商品300gパック単位（多い場合は個数で調整） */
 const isCut = p => false;
@@ -2244,8 +2277,7 @@ const Admin = {
       ${E.kai ? `<div class="card"><h3>ご参加</h3>
         <div class="g2"><div><label class="f">人数</label><input class="in" type="number" inputmode="numeric" value="${h(+E.people || 0)}" oninput="Admin.setE('people',this.value)"></div>
         <div><label class="f">参加費（税込・お一人さま）</label><input class="in" type="number" inputmode="numeric" value="${h(+E.fee || 0)}" oninput="Admin.setE('fee',this.value)"></div></div>
-        <table class="summary" style="margin-top:12px" id="etot"><tr class="g"><td>合計（税込）</td><td class="right num">${yen(t.total)}</td></tr></table>
-        ${this.eKaiCosts().length ? `<table class="summary">${this.eKaiCosts().map(x => `<tr><td class="mut">${h(x.name)}　${yen(+x.amount || 0)} × ${+E.people || 0}名</td><td class="right num mut">−${yen((+x.amount || 0) * (+E.people || 0))}</td></tr>`).join('')}<tr class="t"><td>残り（NATURE KOBE）</td><td class="right num">${yen((t.total || 0) - kaiCostPer(this.eKaiCosts()) * (+E.people || 0))}</td></tr></table>` : ''}
+        <table class="summary" style="margin-top:12px" id="etot">${this.kaiTotRows(t)}</table>
         <p class="hint">参加費は税込でそのまま計上します（消費税・送料の計算はしません）。</p>
       </div>` : `<div class="card"><h3>商品</h3>
         ${E.items.map((it, i) => `<div class="itm"><div class="r1"><select onchange="Admin.setItem(${i},'pid',this.value,1)">${pOpts(it.pid)}</select><button class="x" onclick="Admin.delItem(${i})" aria-label="削除">✕</button></div>
@@ -2339,8 +2371,15 @@ const Admin = {
     const ev = (this.A.events || []).find(x => x.id === E.eventId);
     return (ev && ev.kaiCosts) || [];
   },
+  /* 会の金額：合計・原価の内訳・残りをひとつの表にまとめる。人数や参加費を変えたら全部出し直す */
+  kaiTotRows(t) {
+    const n = Math.max(0, +(this.E || {}).people || 0), list = this.eKaiCosts(), per = kaiCostPer(list);
+    return `<tr class="g"><td>合計（税込）</td><td class="right num">${yen(t.total)}</td></tr>`
+      + list.map(x => `<tr><td class="mut">${h(x.name)}　${yen(+x.amount || 0)} × ${n}名</td><td class="right num mut">−${yen((+x.amount || 0) * n)}</td></tr>`).join('')
+      + (list.length ? `<tr class="t"><td>残り（NATURE KOBE）</td><td class="right num">${yen((+t.total || 0) - per * n)}</td></tr>` : '');
+  },
   updTot() { const el = $('#etot'); if (!el) return; const t = this.calcE();
-    el.innerHTML = this.E.kai ? `<tr class="g"><td>合計（税込）</td><td class="right num">${yen(t.total)}</td></tr>` : this.totHtml(t); },
+    el.innerHTML = this.E.kai ? this.kaiTotRows(t) : this.totHtml(t); },
   setItem(i, k, v, re) {
     const it = this.E.items[i];
     if (k === 'pid') { it.pid = v; const p = this.prodsFor(this.E.eventId).find(x => x.id === v); if (p) { it.basePrice = p.price; delete it.unitPrice; it.name = p.cat + ' ' + p.name; it.variable = p.variable; } }
@@ -3064,6 +3103,8 @@ const Btob = {
 };
 
 route();
+/* 新しい版が出ていれば、ヘッダーに知らせる */
+setTimeout(checkAppUpdate, 1500);
 </script>
 </body>
 </html>
