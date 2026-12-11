@@ -1644,8 +1644,12 @@ const Customer = {
       const prods = isBtobEvent(eid) ? (r.products || []).filter(p => p.cat === '追加').map(p => Object.assign({}, p, { cat: '業務用' })) : r.products;
       const draft = (() => { try { return JSON.parse(ls.get('nk-draft-' + eid) || 'null'); } catch (e) { return null; } })();
       this.C = { eid, ev: r.event, products: prods, S: r.settings, step: 1, cart: {}, err: '', sending: false,
-        info: { name: '', email: '', phone: '', zip: '', address: '', storage: '', payment: '', receipt: false, receiptTo: '', noshi: false, noshiType: '御歳暮', noshiName: '', hopeDate: '', shipOn: false, shipName: '', shipPhone: '', shipZip: '', shipAddress: '', note: '', clientKey: 'c' + Date.now() + Math.random().toString(36).slice(2, 7) } };
+        info: { name: '', email: '', phone: '', zip: '', address: '', storage: '', payment: '', receipt: false, receiptTo: '', noshi: false, noshiType: '御歳暮', noshiName: '', hopeDate: '', shipOn: false, shipName: '', shipPhone: '', shipZip: '', shipAddress: '', note: '', people: 0, alc: 0, noalc: 0, clientKey: 'c' + Date.now() + Math.random().toString(36).slice(2, 7) } };
       if (draft) { this.C.cart = draft.cart || {}; Object.assign(this.C.info, draft.info || {}); }
+      /* 飲み物を選ぶ前の下書きが残っていたら、人数をアルコールとして読み替える */
+      if (isKai(r.event)) { const f = this.C.info;
+        if (!((+f.alc || 0) + (+f.noalc || 0)) && +f.people > 0) { f.alc = +f.people; f.noalc = 0; }
+        f.people = Math.max(0, +f.alc || 0) + Math.max(0, +f.noalc || 0); }
       Object.keys(this.C.cart).forEach(pid => { const pr = r.products.find(x => x.id === pid); if (!pr) { delete this.C.cart[pid]; return; } this.C.cart[pid].forEach(l => { if (!gOk(pr, +l.g)) l.g = gOpts(pr).find(g => g >= +l.g) || gOpts(pr).slice(-1)[0]; }); });
       this.render();
     } catch (e) {
@@ -2072,7 +2076,7 @@ const Admin = {
   logout() { ls.del('nk-admin-pass'); this.A = null; this.login(); },
   tab(t) { this.A.tab = t; this.render(); window.scrollTo(0, 0); },
   render() {
-    const A = this.A;
+    const A = this.A, keepY = window.scrollY || 0; /* 保存のたびに一番上へ戻らないように、見ていた位置を覚えておく */
     const tabs = [['orders', '注文一覧'], ['hatchu', '精肉店へ発注'], ['events', 'イベント・QR'], ['settings', '商品・設定']];
     let body = '';
     if (A.tab === 'orders') body = this.renderOrders();
@@ -2082,6 +2086,7 @@ const Admin = {
     $('#app').innerHTML = brandBar('注文管理', `<button class="btn sm gold" onclick="Admin.newOrder()">＋ 注文を入力</button>`,
       `<div class="tabs">${tabs.map(t => `<button class="${A.tab === t[0] ? 'on' : ''}" onclick="Admin.tab('${t[0]}')">${t[1]}</button>`).join('')}</div>`) +
       `<div class="wrap wide">${body}</div>`;
+    if (keepY) window.scrollTo(0, keepY);
   },
   evName(id) { const e = this.A.events.find(x => x.id === id); return e ? e.name : id; },
   evSelect(val, onchange, withAll) {
@@ -2208,7 +2213,8 @@ const Admin = {
     if (ng.length) alert('入金済みにできなかった注文\n' + ng.join('\n'));
   },
   /* ---- お客様へのご請求（発送済み分をイベントごとにまとめる） ---- */
-  billList(base) { return (base || []).filter(o => o.status === '発送済' && !isGift(o)).sort((a, b) => a.id < b.id ? -1 : 1); },
+  /* 請求の一覧は発送したお肉の注文だけ。会（参加費制）は当日のお支払いなので入れない */
+  billList(base) { return (base || []).filter(o => o.status === '発送済' && !isGift(o) && !o.kai).sort((a, b) => a.id < b.id ? -1 : 1); },
   billCard(base) {
     const list = this.billList(base);
     if (!list.length) return '';
@@ -2272,17 +2278,38 @@ const Admin = {
       <div class="items">${o.kai ? `ご参加 ${kaiMix(o).people}名${kaiMixText(kaiMix(o)) ? '（' + kaiMixText(kaiMix(o)) + '）' : ''}` : h((o.items || []).map(i => i.name.replace(/^\S+\s/, '') + ' ' + gl(i.g) + (i.count > 1 ? '×' + i.count : '')).join('、'))}</div></button>`).join('');
   },
   /* ---- 注文の編集 ---- */
-  newOrder(eid) {
+  newOrder(eid, backEid) {
+    this._keepRoster(backEid); this._ret = backEid || '';
     const A = this.A, ev = eid || (A.ev !== 'all' ? A.ev : (A.events[0] || {}).id);
     const ke = (A.events || []).find(x => x.id === ev);
     if (ke && ke.kai) {
       this.E = { id: '', eventId: ev, source: 'スタッフ', kai: true, fee: +ke.fee || 0, feeNo: kaiFeeNo(ke), kaiCosts: (ke.kaiCosts || []).slice(), people: 1, alc: 1, noalc: 0, name: '', email: '', phone: '', zip: '', address: '', shipTo: { on: false }, storage: '', payment: '', receipt: false, receiptTo: '', note: '', items: [], extras: [], status: '受付', paid: false, paidAt: '', mail: { confirm: false, ship: false }, checks: '', memo: '', shipDate: '', carrier: '', tracking: '', markup: 0 };
-      closeSheet(); this.renderEdit(); return;
+      this.snapE(); closeSheet(); this.renderEdit(); return;
     }
     this.E = { id: '', eventId: ev, source: 'スタッフ', name: '', email: '', phone: '', zip: '', address: '', shipTo: { on: false }, storage: roomTempEvent(ev) ? '常温' : '', payment: '', receipt: false, receiptTo: '', note: '', items: [], extras: [], status: '受付', paid: false, paidAt: '', mail: { confirm: false, ship: false }, checks: '', memo: '', shipDate: '', carrier: 'ヤマト運輸', tracking: '', markup: this.evMarkup(ev) };
-    this.addItem(true); this.renderEdit();
+    this.addItem(true); this.snapE(); this.renderEdit();
   },
-  open(id) { this.E = clone(this.A.orders.find(o => o.id === id)); this.E.shipTo = this.E.shipTo || { on: false }; this.E.mail = this.E.mail || { confirm: false, ship: false }; this.renderEdit(); },
+  /* 出席名簿など、別の画面から注文を開いた時に、閉じたらそこへ戻すための覚え書き */
+  _ret: '', _rosterEid: '', _rosterY: 0, _E0: null,
+  /* 開いた時の中身を覚えておき、直したまま閉じそうになったら知らせる */
+  snapE() { try { this._E0 = JSON.stringify(this.E); } catch (e) { this._E0 = null; } },
+  dirtyE() { if (this._E0 == null) return false; try { return JSON.stringify(this.E) !== this._E0; } catch (e) { return false; } },
+  _keepRoster(eid) { if (!eid) return; this._rosterEid = eid; try { this._rosterY = $('#sheet').scrollTop || 0; } catch (e) { this._rosterY = 0; } },
+  /* 注文の画面を閉じる。出席名簿から開いていたら名簿に戻る */
+  closeE(force) {
+    if (!force && this.dirtyE() && !confirm('保存していない変更があります。保存せずに閉じますか？')) return;
+    this._E0 = null;
+    const eid = this._ret; this._ret = '';
+    const ev = eid ? (this.A.events || []).find(x => x.id === eid) : null;
+    if (ev) { this.render(); this.roster(eid); return; }
+    closeSheet();
+  },
+  open(id, backEid) {
+    this._keepRoster(backEid); this._ret = backEid || '';
+    this.E = clone(this.A.orders.find(o => o.id === id)); this.E.shipTo = this.E.shipTo || { on: false }; this.E.mail = this.E.mail || { confirm: false, ship: false };
+    if (this.E.kai) { const m = kaiMix(this.E); this.E.people = m.people; this.E.alc = m.alc; this.E.noalc = m.noalc; }
+    this.snapE(); this.renderEdit();
+  },
   evMarkup(id) { const e = this.A.events.find(x => x.id === id); return e ? (+e.markup || 0) : 0; },
   evCard(id) { return evCardRate((this.A.events || []).find(x => x.id === id)); },
   /* 入力した原価をどう読み取ったかをその場で見せる。全角コロンなどで0円になるのを防ぐ */
@@ -2305,14 +2332,18 @@ const Admin = {
     return ex.length ? (this.A.products || []).concat(ex) : (this.A.products || []);
   },
   evNoBack(eventId) { const e = (this.A.events || []).find(x => x.id === eventId); return !String((e && e.partner) || '').trim(); },
-  calcE() { const E = this.E; const tmp = clone(E); tmp.markup = this.curMarkup(); tmp.cardRate = this.curCard(); computeOrder(tmp, this.A.settings, this.prodsFor(E.eventId), true, this.evNoBack(E.eventId)); return tmp; },
+  calcE() {
+    const E = this.E; const tmp = clone(E); tmp.markup = this.curMarkup(); tmp.cardRate = this.curCard();
+    if (tmp.kai) { tmp.feeNo = this.eFeeNo(); tmp.kaiCosts = this.eKaiCosts(); }
+    computeOrder(tmp, this.A.settings, this.prodsFor(E.eventId), true, this.evNoBack(E.eventId)); return tmp;
+  },
   renderEdit() {
     const E = this.E, A = this.A, t = this.calcE();
     const PR = this.prodsFor(E.eventId);
     const pOpts = sel => PR.map(p => `<option value="${h(p.id)}" ${sel === p.id ? 'selected' : ''}>${h(p.cat)} ${h(p.name)}</option>`).join('') + `<option value="" ${!sel ? 'selected' : ''}>（自由入力）</option>`;
     const fld = (path, label, opt = {}) => `<label class="f">${label}</label><input class="in" type="${opt.type || 'text'}" value="${h(this.get(path))}" oninput="Admin.setE('${path}',this.value)" placeholder="${h(opt.ph || '')}">`;
     const segE = (path, opts) => `<div class="seg">${opts.map(o => `<label class="${this.get(path) === o ? 'on' : ''}"><input type="radio" ${this.get(path) === o ? 'checked' : ''} onchange="Admin.setE('${path}','${o}',1)">${o}</label>`).join('')}</div>`;
-    openSheet(`<div class="hd"><button class="x" onclick="closeSheet()" aria-label="閉じる">✕</button><div class="t">${E.id ? h(E.id) + '　' + h(E.name) + ' 様' : '新しい注文'}</div><span class="chip c-${E.status}">${E.status}</span></div>
+    openSheet(`<div class="hd"><button class="x" onclick="Admin.closeE()" aria-label="閉じる">✕</button><div class="t">${E.id ? h(E.id) + '　' + h(E.name) + ' 様' : '新しい注文'}</div><span class="chip c-${E.status}">${E.status}</span></div>
     <div class="bd">
       ${(E.checks || '').trim() ? `<div class="warnbox"><b>要確認</b><br>${h(E.checks)}</div>` : ''}
       <div class="card"><h3>状態</h3>${segE('status', STATUSES)}
@@ -2321,13 +2352,13 @@ const Admin = {
         ${E.paid ? fld('paidAt', '入金日', { type: 'date' }) : ''}
       </div>
       ${E.kai ? `<div class="card"><h3>ご参加</h3>
-        <div class="g2"><div><label class="f">🍷 アルコール（名）</label><input class="in" type="number" inputmode="numeric" value="${h(+E.alc || 0)}" oninput="Admin.setE('alc',this.value)"></div>
-        <div><label class="f">🫖 ノンアルコール（名）</label><input class="in" type="number" inputmode="numeric" value="${h(+E.noalc || 0)}" oninput="Admin.setE('noalc',this.value)"></div></div>
+        <div class="g2"><div><label class="f">🍷 アルコール（名）</label><input class="in" id="e-alc" type="number" inputmode="numeric" min="0" value="${h(+E.alc || 0)}" oninput="Admin.setE('alc',this.value)"></div>
+        <div><label class="f">🫖 ノンアルコール（名）</label><input class="in" id="e-noalc" type="number" inputmode="numeric" min="0" value="${h(+E.noalc || 0)}" oninput="Admin.setE('noalc',this.value)"></div></div>
         <div class="row wrapf" style="margin-top:8px"><button class="btn sm" onclick="Admin.allMix('alc')">全員アルコールにする</button><button class="btn sm" onclick="Admin.allMix('noalc')">全員ノンアルコールにする</button></div>
-        <div class="g2" style="margin-top:8px"><div><label class="f">人数（合計）</label><input class="in" type="number" inputmode="numeric" value="${h(+E.people || 0)}" oninput="Admin.setE('people',this.value)"></div>
+        <div class="g2" style="margin-top:8px"><div><label class="f">人数（合計）</label><input class="in" id="e-people" type="number" inputmode="numeric" min="0" value="${h(kaiMix(E).people)}" oninput="Admin.setE('people',this.value)"></div>
         <div></div></div>
         <div class="g2" style="margin-top:8px"><div><label class="f">参加費・アルコール（税込／名）</label><input class="in" type="number" inputmode="numeric" value="${h(+E.fee || 0)}" oninput="Admin.setE('fee',this.value)"></div>
-        <div><label class="f">参加費・ノンアルコール（税込／名）</label><input class="in" type="number" inputmode="numeric" value="${h(E.feeNo === '' || E.feeNo == null ? (+E.fee || 0) : +E.feeNo || 0)}" oninput="Admin.setE('feeNo',this.value)"></div></div>
+        <div><label class="f">参加費・ノンアルコール（税込／名）</label><input class="in" type="number" inputmode="numeric" value="${h(this.eFeeNo())}" oninput="Admin.setE('feeNo',this.value)"></div></div>
         <table class="summary" style="margin-top:12px" id="etot">${this.kaiTotRows(t)}</table>
         <p class="hint">参加費は税込でそのまま計上します（消費税・送料の計算はしません）。アルコールとノンアルコールの人数を入れると、合計人数は自動で足されます。</p>
       </div>` : `<div class="card"><h3>商品</h3>
@@ -2383,11 +2414,21 @@ const Admin = {
     ks.slice(0, -1).forEach(k => { o[k] = o[k] || {}; o = o[k]; });
     o[ks[ks.length - 1]] = v;
     if (path === 'eventId') { this.E.markup = this.evMarkup(v); this.E.cardRate = this.evCard(v); return this.rerenderEdit(); }
-    /* アルコール／ノンアルコールを入れたら、合計人数が足りていなければ引き上げる */
+    /* 人数とアルコール／ノンアルコールのつじつまを合わせる（入力中なので、画面は描き直さず値だけ直す） */
     if (path === 'alc' || path === 'noalc') {
       const a = Math.max(0, +this.E.alc || 0), b = Math.max(0, +this.E.noalc || 0);
-      if (a + b > Math.max(0, +this.E.people || 0)) this.E.people = a + b;
-      const el = $('#epplinfo'); if (el) el.textContent = '';
+      if (a + b > Math.max(0, +this.E.people || 0)) { this.E.people = a + b; const ep = $('#e-people'); if (ep) ep.value = String(a + b); }
+    }
+    if (path === 'people') {
+      /* 合計を減らしたら、ノンアルコール → アルコールの順に減らす（数が合わないままにしない） */
+      const n = Math.max(0, Math.floor(+String(v).replace(/[^0-9]/g, '') || 0));
+      let a = Math.max(0, +this.E.alc || 0), b = Math.max(0, +this.E.noalc || 0);
+      if (a + b > n) {
+        const over = a + b - n, cutB = Math.min(b, over);
+        b -= cutB; a -= Math.min(a, over - cutB);
+        this.E.alc = a; this.E.noalc = b;
+        const ea = $('#e-alc'), eb = $('#e-noalc'); if (ea) ea.value = String(a); if (eb) eb.value = String(b);
+      }
     }
     if (['shipping', 'taxRate', 'people', 'fee', 'feeNo', 'alc', 'noalc'].includes(path)) this.updTot();
     if (re) this.rerenderEdit();
@@ -2415,7 +2456,8 @@ const Admin = {
     const E = this.E; E.paid = true; E.paidAt = P.date || today(); E.payment = P.method;
     if (!(await this.saveE(true))) return;
     toast('入金済みにしました');
-    if (!this.E.email) return this.renderEdit();
+    /* メールがない方は領収書を送れないので、受付だけ済ませて名簿に戻る */
+    if (!this.E.email) return this._ret ? this.closeE(true) : this.renderEdit();
     mailFlow({ pass: this.pass(), id: this.E.id, kind: 'receipt', onSent: o => this.afterMail(o), onCancel: () => this.renderEdit() });
   },
   async autoMail(kind) {
@@ -2426,7 +2468,22 @@ const Admin = {
     if (!(await this.saveE(true))) return;
     mailFlow({ pass: this.pass(), id: this.E.id, kind, onSent: o => this.afterMail(o), onCancel: () => this.renderEdit() });
   },
-  afterMail(o) { const i = this.A.orders.findIndex(x => x.id === o.id); if (i >= 0) this.A.orders[i] = o; this.E = clone(o); this.E.shipTo = this.E.shipTo || { on: false }; this.E.mail = this.E.mail || {}; this.render(); this.renderEdit(); },
+  afterMail(o) {
+    const i = this.A.orders.findIndex(x => x.id === o.id); if (i >= 0) this.A.orders[i] = o;
+    this.E = clone(o); this.E.shipTo = this.E.shipTo || { on: false }; this.E.mail = this.E.mail || {};
+    this.snapE(); this.render();
+    /* 出席名簿から受付した時は、送り終えたら名簿に戻す（次の人をすぐ受付できるように） */
+    if (this._ret) return this.closeE(true);
+    this.renderEdit();
+  },
+  /* ノンアルコールの参加費も、注文に入っていなければイベントの設定を使う。
+     前に入れた申込（ノンアル料金を決める前のもの）でも、画面と保存後の金額が食い違わないようにする */
+  eFeeNo() {
+    const E = this.E || {};
+    if (!(E.feeNo === '' || E.feeNo == null)) return Math.max(0, +E.feeNo || 0);
+    const ev = (this.A.events || []).find(x => x.id === E.eventId);
+    return ev ? kaiFeeNo(ev) : Math.max(0, +E.fee || 0);
+  },
   /* 原価は注文に入っていればそれ、無ければイベントの設定（あとから原価を入れた分にも効く） */
   eKaiCosts() {
     const E = this.E || {};
@@ -2473,8 +2530,9 @@ const Admin = {
       const i = this.A.orders.findIndex(o => o.id === r.order.id);
       if (i < 0) this.A.orders.push(r.order); else this.A.orders[i] = r.order;
       this.E = clone(r.order); this.E.shipTo = this.E.shipTo || { on: false }; this.E.mail = this.E.mail || { confirm: false, ship: false };
-      if (!silent) { toast('保存しました'); closeSheet(); }
-      this.render(); return true;
+      this.snapE(); this.render();
+      if (!silent) { toast('保存しました'); this.closeE(true); }
+      return true;
     } catch (e) { toast(e.message, true); if (b) { b.disabled = false; b.textContent = '保存'; } return false; }
   },
   /* ---- メール文 ---- */
@@ -2484,6 +2542,27 @@ const Admin = {
     const lines = o.items.map(i => `・${i.name} ${gl(i.g)}×${i.count}　${yen(i.amount)}${i.note ? '（' + i.note + '）' : ''}`).concat((o.extras || []).map(x => `・${x.name}　${x.amount ? yen(x.amount) : '価格確定後にご連絡'}`));
     const dest = E.shipTo && E.shipTo.on ? `${shipAddr(E)}\n${shipName(E)} 様` : `〒${E.zip} ${E.address}\n${E.name} 様`;
     const variable = o.items.some(i => i.variable) || (o.extras || []).some(x => !x.amount);
+    /* 会（参加費制）は、お肉の注文とは文面がまったく違う。送料・保存状態・お届け先は出さない */
+    if (E.kai) {
+      const mx = kaiMix(o), feeA = Math.max(0, +o.fee || 0), feeN = (o.feeNo === '' || o.feeNo == null) ? feeA : Math.max(0, +o.feeNo || 0);
+      const naka = kaiMixText(mx) ? `（${kaiMixText(mx)}）` : '';
+      const uchiwake = [
+        mx.alc ? `・アルコール ${mx.alc}名（参加費 ${yen(feeA)}／名）` : '',
+        mx.noalc ? `・ノンアルコール ${mx.noalc}名（参加費 ${yen(feeN)}／名）` : '',
+        mx.und ? `・ご参加 ${mx.und}名（参加費 ${yen(feeA)}／名）` : ''
+      ].filter(Boolean).join('\n');
+      const when = (ev.date ? `■日時：${jdate(ev.date)}\n` : '') + (ev.venue ? `■会場：${ev.venue}\n` : '');
+      if (kind === 'paid' || kind === 'receipt') {
+        return {
+          subject: `【${S.sellerName || 'NATURE KOBE'}】ご参加ありがとうございました／お支払いの確認（受付番号 ${E.id}）`,
+          body: `${E.name} 様\n\nこのたびは${ev.name ? '「' + ev.name + '」へ' : ''}ご参加いただき、誠にありがとうございました。\n下記のとおり、参加費のお支払いを確認いたしました。\n\n■受付番号：${E.id}\n■ご参加人数：${mx.people}名${naka}\n${uchiwake}\n■お支払い金額：${yen(o.total)}（税込）\n■お支払い日：${E.paidAt ? jdate(E.paidAt) : jdate(today())}\n■お支払い方法：${payLabel(E.payment)}\n${E.receipt ? `\nご依頼の領収書（宛名：${E.receiptTo || E.name} 様）をPDFで添付いたします。\n` : ''}\nまたのご参加を心よりお待ちしております。\n\nご不明な点がございましたら、本メールにご返信ください。\n\n${sig}`
+        };
+      }
+      return {
+        subject: `【${S.sellerName || 'NATURE KOBE'}】ご参加のお申し込みを受け付けました（受付番号 ${E.id}）`,
+        body: `${E.name} 様\n\nこのたびは${ev.name ? '「' + ev.name + '」へ' : ''}お申し込みいただき、誠にありがとうございます。\n以下の内容で承りました。\n\n■受付番号：${E.id}\n■ご参加人数：${mx.people}名${naka}\n${uchiwake}\n■参加費：${yen(o.total)}（税込）\n■お支払い方法：${E.payment ? payLabel(E.payment) + '（当日、会場でお支払いください）' : '当日、会場でお支払いください'}\n${when}${E.note ? `■備考：${E.note}\n` : ''}\nお支払いを確認後、領収書をメールでお送りいたします。\n当日は会場でお待ちしております。\n\nご不明な点がございましたら、本メールにご返信ください。\n\n${sig}`
+      };
+    }
     if (kind === 'confirm') {
       const pay = E.payment ? `${payLabel(E.payment)}${E.paid ? '（お支払い済み）' : (E.payment === '振込' ? '' : '（会場でお支払い）')}` : '別途ご案内いたします';
       const netDue = E.payment === '振込' && !E.paid ? `■お振込先：\n${S.bankInfo || '（別途ご案内いたします）'}\n■お振込期限：ご注文日から7日以内（${jdate(new Date(new Date(String(E.createdAt || '').slice(0, 10) + 'T00:00:00+09:00').getTime() + 7 * 864e5 + 9 * 36e5).toISOString().slice(0, 10))}）\n` : '';
@@ -2530,6 +2609,7 @@ const Admin = {
   /* 領収書の但し書き：注文の商品名から品目を判定して組み立てる。
      肉は部位名が増えるため列挙せず、「肉以外と判定できなかったもの」を但馬牛として扱う */
   receiptTadashi(o) {
+    if (o && o.kai) return '参加費として';   /* 会（参加費制）は品物ではない */
     const RULES = [[/枝豆|えだまめ|エダマメ/, '丹波黒枝豆'], [/米|\brice\b/i, 'お米'], [/ねぎ|ネギ|葱/, '岩津ネギ']];
     const names = (o.items || []).map(i => i.name || '').concat((o.extras || []).map(x => x.name || '')).filter(n => n.trim());
     const hit = []; let beef = false;
@@ -2546,9 +2626,16 @@ const Admin = {
       <div class="to">${h(E.receiptTo || E.name)}　様</div>
       <div class="amt">金額　${yen(o.total)} −<span style="font-size:15px">（税込）</span></div>
       <div class="tadashi">但し　${h(this.receiptTadashi(E))}</div><div class="tadashi">上記正に領収いたしました。</div>
-      <div class="bd2"><div><table><tr><td colspan="2">内訳</td></tr>${o.shipping && o.shipTaxRate !== o.taxRate ? `<tr><td>${o.taxRate}%対象（税抜）</td><td class="right">${yen(o.subtotal)}</td></tr><tr><td>　消費税額（${o.taxRate}%）</td><td class="right">${yen(o.taxFood)}</td></tr><tr><td>${o.shipTaxRate}%対象（送料・税抜）</td><td class="right">${yen(o.shipping)}</td></tr><tr><td>　消費税額（${o.shipTaxRate}%）</td><td class="right">${yen(o.taxShip)}</td></tr>` : `<tr><td>税抜金額</td><td class="right">${yen(o.subtotal + o.shipping)}</td></tr><tr><td>消費税額（${o.taxRate}%）</td><td class="right">${yen(o.tax)}</td></tr>`}<tr><td>消費税額 合計</td><td class="right">${yen(o.tax)}</td></tr></table>${o.taxRate === 8 ? '<p class="note8">※お肉は軽減税率（8%）対象です。</p>' : ''}</div>
+      <div class="bd2"><div><table><tr><td colspan="2">内訳</td></tr>${E.kai ? this.kaiReceiptRows(o) : o.shipping && o.shipTaxRate !== o.taxRate ? `<tr><td>${o.taxRate}%対象（税抜）</td><td class="right">${yen(o.subtotal)}</td></tr><tr><td>　消費税額（${o.taxRate}%）</td><td class="right">${yen(o.taxFood)}</td></tr><tr><td>${o.shipTaxRate}%対象（送料・税抜）</td><td class="right">${yen(o.shipping)}</td></tr><tr><td>　消費税額（${o.shipTaxRate}%）</td><td class="right">${yen(o.taxShip)}</td></tr>` : `<tr><td>税抜金額</td><td class="right">${yen(o.subtotal + o.shipping)}</td></tr><tr><td>消費税額（${o.taxRate}%）</td><td class="right">${yen(o.tax)}</td></tr>`}${E.kai ? '' : `<tr><td>消費税額 合計</td><td class="right">${yen(o.tax)}</td></tr>`}</table>${!E.kai && o.taxRate === 8 ? '<p class="note8">※お肉は軽減税率（8%）対象です。</p>' : ''}</div>
       <div class="iss"><div class="iss-t"><b>${h(S.sellerName || 'NATURE KOBE')}</b><br>${h(S.sellerAddress || '')}${S.sellerTel ? '<br>TEL ' + h(S.sellerTel) : ''}${S.sellerEmail ? '<br>' + h(S.sellerEmail) : ''}</div><img class="seal" src="${SEAL_URI}" alt="角印"></div></div></div>`;
     setTimeout(() => window.print(), 50);
+  },
+  /* 会の領収書の内訳。参加費は税込でいただくので、税抜や消費税の行は出さない */
+  kaiReceiptRows(o) {
+    const m = kaiMix(o), feeA = Math.max(0, +o.fee || 0), feeN = (o.feeNo === '' || o.feeNo == null) ? feeA : Math.max(0, +o.feeNo || 0);
+    const row = (lbl, cnt, fee) => cnt ? `<tr><td>　${lbl}　${yen(fee)} × ${cnt}名</td><td class="right">${yen(fee * cnt)}</td></tr>` : '';
+    return `<tr><td>参加費（税込）　${m.people}名</td><td class="right">${yen(o.total)}</td></tr>`
+      + row('アルコール', m.alc, feeA) + row('ノンアルコール', m.noalc, feeN) + row('ご参加', m.und, feeA);
   },
   /* ---- 精肉店へ発注 ---- */
   renderHatchu() {
@@ -2633,12 +2720,13 @@ const Admin = {
           <span class="chip ${e.open ? 'c-paid' : 'c-gray'}">${e.open ? '受付中' : '受付終了'}</span></div>
           <div class="urlbox">${h(url)}</div>
           <div class="row wrapf"><button class="btn sm" onclick="copy('${h(url)}','URLを')">URLをコピー</button><button class="btn sm" onclick="Admin.qr('${h(e.id)}')">QRコード</button><a class="btn sm" href="${h(url)}" target="_blank" rel="noopener">注文画面を開く</a>
-          ${e.kai ? `<button class="btn sm gold" onclick="Admin.roster('${h(e.id)}')">出席名簿</button>` : ''}<button class="btn sm" onclick="Admin.toggleEvent('${h(e.id)}')">${e.open ? '受付を締め切る' : '受付を再開する'}</button><button class="btn sm ghost" onclick="Admin.editEvent('${h(e.id)}')">編集</button><button class="btn sm danger" onclick="Admin.askDelEvent('${h(e.id)}')">削除</button></div></div>`;
+          ${e.kai ? `<button class="btn sm gold" onclick="Admin.roster('${h(e.id)}',1)">出席名簿</button>` : ''}<button class="btn sm" onclick="Admin.toggleEvent('${h(e.id)}')">${e.open ? '受付を締め切る' : '受付を再開する'}</button><button class="btn sm ghost" onclick="Admin.editEvent('${h(e.id)}')">編集</button><button class="btn sm danger" onclick="Admin.askDelEvent('${h(e.id)}')">削除</button></div></div>`;
       }).join('')}`;
   },
   /* 出席名簿：会（参加費制）のイベントの申込一覧。受付（入金）から領収書メールまで進める */
-  roster(eid) {
+  roster(eid, fromTop) {
     const e = (this.A.events || []).find(x => x.id === eid); if (!e) return;
+    if (fromTop) { this._rosterEid = eid; this._rosterY = 0; }
     const list = (this.A.orders || []).filter(o => o.eventId === eid && o.status !== 'キャンセル')
       .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
     const ppl = o => kaiMix(o).people;
@@ -2663,21 +2751,25 @@ const Admin = {
         <tr class="t"><td>原価の合計</td><td class="right num">−${yen(per * sum)}</td></tr>
         <tr class="g"><td>残り（NATURE KOBE）</td><td class="right num">${yen(yenSum - per * sum)}</td></tr></table>
         <p class="hint">原価はイベントの編集画面で変えられます。参加費が人によって違う場合も、原価は1人あたりで計算します。</p>` : ''}
-      <div class="row wrapf" style="margin-top:8px"><button class="btn sm gold" onclick="Admin.newOrder('${h(eid)}')">＋ 代理で申し込みを入れる</button><button class="btn sm" onclick="Admin.copyRoster('${h(eid)}')">名簿をコピー</button></div></div>
+      <div class="row wrapf" style="margin-top:8px"><button class="btn sm gold" onclick="Admin.newOrder('${h(eid)}','${h(eid)}')">＋ 代理で申し込みを入れる</button><button class="btn sm" onclick="Admin.copyRoster('${h(eid)}')">名簿をコピー</button></div></div>
       ${list.length ? list.map(o => `<div class="card"><div class="row"><div class="grow">
         <b>${h(o.name)} 様</b>　<span class="sm mut">${ppl(o)}名　${yen(+o.total || 0)}</span>
         <div class="sm mut">${h(o.email || 'メールなし')}${o.phone ? '　' + h(o.phone) : ''}</div>
         <div class="sm">${kaiMixText(kaiMix(o)) ? h(kaiMixText(kaiMix(o))) : '<span style="color:var(--amb)">飲み物 未選択</span>'}</div>
         <div class="chipsr">${o.paid ? '<span class="chip c-paid">受付済み</span>' : '<span class="chip c-unpaid">未受付</span>'}${o.payment ? `<span class="chip c-gray">${h(payLabel(o.payment))}</span>` : ''}${o.paid && o.email && !(o.mail && (o.mail.receipt || o.mail.paid)) ? '<span class="chip c-warn">領収書メール未</span>' : ''}${o.source === 'スタッフ' ? '<span class="chip c-gray">代理</span>' : ''}</div></div></div>
-        <div class="row wrapf">${o.paid ? '' : `<button class="btn sm pri" onclick="Admin.reception('${h(o.id)}')">受付する（入金＋領収書）</button>`}${ppl(o) === 1 ? `<button class="btn sm ${kaiMix(o).alc ? 'ghost' : ''}" onclick="Admin.quickMix('${h(o.id)}','alc')">🍷 アルコール</button><button class="btn sm ${kaiMix(o).noalc ? 'ghost' : ''}" onclick="Admin.quickMix('${h(o.id)}','noalc')">🫖 ノンアル</button>` : ''}<button class="btn sm ghost" onclick="Admin.open('${h(o.id)}')">開く</button></div></div>`).join('')
+        <div class="row wrapf">${o.paid ? '' : `<button class="btn sm pri" onclick="Admin.reception('${h(o.id)}','${h(eid)}')">受付する（入金＋領収書）</button>`}${ppl(o) === 1 ? `<button class="btn sm ${kaiMix(o).alc ? 'ghost' : ''}" onclick="Admin.quickMix('${h(o.id)}','alc')">🍷 アルコール</button><button class="btn sm ${kaiMix(o).noalc ? 'ghost' : ''}" onclick="Admin.quickMix('${h(o.id)}','noalc')">🫖 ノンアル</button>` : ''}<button class="btn sm ghost" onclick="Admin.open('${h(o.id)}','${h(eid)}')">開く</button></div></div>`).join('')
       : '<div class="card"><p class="mut" style="margin:0">まだお申し込みがありません。</p></div>'}
       </div>`);
+    /* 注文を開いて戻ってきた時に、見ていた位置に戻す */
+    if (this._rosterEid === eid && this._rosterY) { const sh = $('#sheet'); if (sh) sh.scrollTop = this._rosterY; }
+    this._rosterEid = eid;
   },
   /* 名簿の行をタップしたら、その人の入金記録 → 領収書メールの確認画面へ */
-  reception(id) { this.open(id); this.setPaid(true); },
+  reception(id, backEid) { this.open(id, backEid); this.setPaid(true); },
   /* 名簿から、1名の申込の飲み物をワンタップで入れ替える */
   async quickMix(id, key) {
     const o = (this.A.orders || []).find(x => x.id === id); if (!o) return;
+    this._keepRoster(o.eventId); /* 押した位置のまま名簿に戻す */
     const n = Math.max(1, kaiMix(o).people);
     const order = clone(o);
     order.people = n; order.alc = key === 'alc' ? n : 0; order.noalc = key === 'noalc' ? n : 0;
@@ -2699,8 +2791,24 @@ const Admin = {
       `合計\t${mx.people}名\tアルコール${mx.alc}／ノンアル${mx.noalc}${mx.und ? '／未選択' + mx.und : ''}\t${list.reduce((a, o) => a + (+o.total || 0), 0)}`].join('\n'), '名簿を');
   },
   async saveEvent(ev) {
-    try { const r = await api('saveEvent', { pass: this.pass(), event: ev }); this.A.events = r.events; toast('保存しました'); this.render(); }
-    catch (e) { toast(e.message, true); }
+    try { const r = await api('saveEvent', { pass: this.pass(), event: ev }); this.A.events = r.events; toast('保存しました'); this.render(); return true; }
+    catch (e) { toast(e.message, true); return false; }
+  },
+  /* イベントの編集：保存が終わってから閉じる。失敗したら入力したままにして、やり直せるようにする */
+  async saveEventEdit(id) {
+    if (this._evSaving) return; this._evSaving = true;
+    const b = $('#ee-save'); if (b) { b.disabled = true; b.textContent = '保存中…'; }
+    try {
+      const ok = await this.saveEvent(Object.assign({}, this.A.events.find(x => x.id === id), {
+        name: $('#ee-name').value, date: $('#ee-date').value, venue: $('#ee-venue').value, partner: $('#ee-partner').value.trim(),
+        markup: Math.max(0, +$('#ee-markup').value || 0), card: $('#ee-card').checked, cardRate: Math.max(0, +$('#ee-cardrate').value || 0),
+        kai: $('#ee-kai').checked, fee: Math.max(0, +$('#ee-fee').value || 0),
+        feeNo: String($('#ee-feeno').value).trim() === '' ? '' : Math.max(0, +$('#ee-feeno').value || 0),
+        kaiCosts: parseKaiCosts($('#ee-costs').value), perks: $('#ee-perks').value.trim(),
+        extras: parseExtras($('#ee-extras').value), invoice: $('#ee-invoice').value.trim()
+      }));
+      if (ok) closeSheet();
+    } finally { this._evSaving = false; const b2 = $('#ee-save'); if (b2) { b2.disabled = false; b2.textContent = '保存'; } }
   },
   async addEvent() {
     const name = $('#nev-name').value.trim(); if (!name) { toast('イベント名を入力してください', true); return; }
@@ -2708,11 +2816,14 @@ const Admin = {
     const b = $('#nev-btn'); if (b) { b.disabled = true; b.textContent = '作成中…'; }
     try { await this.saveEvent({ name, date: $('#nev-date').value, venue: $('#nev-venue').value.trim(), partner: $('#nev-partner').value.trim(), markup: Math.max(0, +$('#nev-markup').value || 0), card: $('#nev-card').checked, cardRate: Math.max(0, +$('#nev-cardrate').value || 0), kai: $('#nev-kai').checked, fee: Math.max(0, +$('#nev-fee').value || 0), feeNo: String($('#nev-feeno').value).trim() === '' ? '' : Math.max(0, +$('#nev-feeno').value || 0), kaiCosts: parseKaiCosts($('#nev-costs').value), perks: $('#nev-perks').value.trim(), extras: parseExtras($('#nev-extras').value), open: true }); } finally { this._adding = false; }
   },
-  confirmBox(title, msg, okLabel, onOk) {
-    this._onOk = onOk;
-    openSheet(`<div class="hd"><button class="x" onclick="closeSheet()">✕</button><div class="t">${h(title)}</div></div><div class="bd"><div class="card"><p style="margin:0;white-space:pre-wrap">${h(msg)}</p><p class="hint">削除すると元に戻せません。</p></div></div>
-      <div class="ft"><button class="btn danger" style="flex:1" id="okbtn" onclick="Admin._doOk()">${h(okLabel)}</button><button class="btn" onclick="closeSheet()">やめる</button></div>`);
+  confirmBox(title, msg, okLabel, onOk, onCancel) {
+    this._onOk = onOk; this._onNo = onCancel || null;
+    const no = onCancel ? 'Admin._doNo()' : 'closeSheet()';
+    openSheet(`<div class="hd"><button class="x" onclick="${no}">✕</button><div class="t">${h(title)}</div></div><div class="bd"><div class="card"><p style="margin:0;white-space:pre-wrap">${h(msg)}</p><p class="hint">削除すると元に戻せません。</p></div></div>
+      <div class="ft"><button class="btn danger" style="flex:1" id="okbtn" onclick="Admin._doOk()">${h(okLabel)}</button><button class="btn" onclick="${no}">やめる</button></div>`);
   },
+  /* 「やめる」を押したら、元の画面へ戻す */
+  _doNo() { const f = this._onNo; this._onNo = null; if (f) f(); else closeSheet(); },
   async _doOk() { const b = $('#okbtn'); if (b) { b.disabled = true; b.textContent = '削除中…'; } try { await this._onOk(); } catch (e) { toast(e.message, true); if (b) { b.disabled = false; b.textContent = '削除する'; } } },
   askDelEvent(id) {
     const e = this.A.events.find(x => x.id === id), n = this.A.orders.filter(o => o.eventId === id).length;
@@ -2728,8 +2839,8 @@ const Admin = {
     this.confirmBox('注文を削除', `${E.id}　${E.name} 様（${yen(this.calcE().total)}）の注文を削除します。\n取り消しの場合は「キャンセル」にする方法もあります（記録が残ります）。`, '削除する', async () => {
       await api('deleteOrder', { pass: this.pass(), id: E.id });
       this.A.orders = this.A.orders.filter(o => o.id !== E.id);
-      closeSheet(); toast('削除しました'); this.render();
-    });
+      this._E0 = null; toast('削除しました'); this.render(); this.closeE(true);
+    }, () => this.renderEdit());
   },
   toggleEvent(id) { const e = clone(this.A.events.find(x => x.id === id)); e.open = !e.open; this.saveEvent(e); },
   editEvent(id) {
@@ -2749,7 +2860,7 @@ const Admin = {
       <label class="f">この販売会だけの追加商品<span class="opt">名前:税抜単価(円/kg):原価(円/kg) をカンマ区切り</span></label><input class="in" id="ee-extras" value="${h(extrasText(e.extras))}" placeholder="例）テール:12000:9000,タン:6000:4000">
       <label class="f">請求書リンク<span class="opt">任意・Googleドライブの共有リンク</span></label><input class="in" id="ee-invoice" value="${h(e.invoice || '')}" placeholder="https://drive.google.com/…">${e.invoice ? `<p class="sm" style="margin:6px 0 0"><a href="${h(e.invoice)}" target="_blank" rel="noopener">請求書を開く</a></p>` : ''}
       <p class="hint" id="ee-prev"></p><p class="hint">上乗せ率・カード決済の変更は、これから入る注文に反映されます（すでに入っている注文の金額は変わりません）。</p></div></div>
-      <div class="ft"><button class="btn pri" style="flex:1" onclick="Admin.saveEvent(Object.assign({},Admin.A.events.find(x=>x.id==='${h(id)}'),{name:$('#ee-name').value,date:$('#ee-date').value,venue:$('#ee-venue').value,partner:$('#ee-partner').value.trim(),markup:Math.max(0,+$('#ee-markup').value||0),card:$('#ee-card').checked,cardRate:Math.max(0,+$('#ee-cardrate').value||0),kai:$('#ee-kai').checked,fee:Math.max(0,+$('#ee-fee').value||0),feeNo:String($('#ee-feeno').value).trim()===''?'':Math.max(0,+$('#ee-feeno').value||0),kaiCosts:parseKaiCosts($('#ee-costs').value),perks:$('#ee-perks').value.trim(),extras:parseExtras($('#ee-extras').value),invoice:$('#ee-invoice').value.trim()}));closeSheet()">保存</button></div>`);
+      <div class="ft"><button class="btn pri" style="flex:1" id="ee-save" onclick="Admin.saveEventEdit('${h(id)}')">保存</button></div>`);
     this.markupPreview('ee');
   },
   markupPreview(pre) {
@@ -2804,8 +2915,10 @@ const Admin = {
   },
   mvP(i, d) { const P = this._P, j = i + d; if (j < 0 || j >= P.length) return; [P[i], P[j]] = [P[j], P[i]]; this.render(); },
   async saveProducts() {
+    if (this._pSaving) return; this._pSaving = true;
     try { const r = await api('saveProducts', { pass: this.pass(), products: this._P.filter(p => p.name.trim()) }); this.A.products = r.products; this._P = clone(r.products); toast('商品を保存しました'); this.render(); }
     catch (e) { toast(e.message, true); }
+    finally { this._pSaving = false; }
   },
   async saveLine() {
     const token = ($('#line-token').value || '').trim();
@@ -2818,8 +2931,10 @@ const Admin = {
     catch (e) { toast(e.message, true); }
   },
   async saveSettings() {
+    if (this._sSaving) return; this._sSaving = true;
     try { const r = await api('saveSettings', { pass: this.pass(), settings: this.A.settings }); this.A.settings = r.settings; toast('設定を保存しました'); }
     catch (e) { toast(e.message, true); }
+    finally { this._sSaving = false; }
   }
 };
 
@@ -2845,7 +2960,7 @@ const Shop = {
   },
   doLogin() { ls.set('nk-shop-pass', $('#pw').value.trim()); this.init(); },
   render() {
-    const D = this.D;
+    const D = this.D, keepY = window.scrollY || 0; /* 保存しても一番上に戻らないようにする */
     const inEv = D.orders.filter(o => D.ev === 'all' || o.eventId === D.ev);
     const pending = inEv.filter(o => o.status === '発注済');
     const list = inEv.filter(o => D.f === 'すべて' || (D.f === '未発送' ? o.status === '発注済' : o.status === '発送済')).sort((a, b) => a.id < b.id ? -1 : 1);
@@ -2859,6 +2974,7 @@ const Shop = {
       <p class="sm mut">発送したら「発送日」と「伝票番号」を入れて「発送完了」を押してください。確認画面のあと、お客様に発送のお知らせメールが届きます。</p>
       ${list.length ? list.map(o => this.card(o, evName(o.eventId))).join('') : '<p class="mut">該当する注文はありません</p>'}
     </div>`;
+    if (keepY) window.scrollTo(0, keepY);
   },
   card(o, evn) {
     return `<div class="card" id="sc-${o.id}"><div class="row wrapf"><b style="font-size:17px">${h(shipName(o))} 様</b><span class="store ${o.storage || 'none'}">${h(o.storage || '保存状態 未定')}</span><span class="chip c-${o.status}">${o.status === '発注済' ? '未発送' : '発送済'}</span>${o.shipMailSent ? '<span class="chip c-paid">発送メール送信済</span>' : ''}</div>
@@ -2972,9 +3088,11 @@ const Shop = {
   },
   mail(id) { mailFlow({ pass: this.pass(), id, kind: 'ship', onSent: o => { const i = this.D.orders.findIndex(x => x.id === id); this.D.orders[i] = o; this.render(); } }); },
   async save(id) {
+    if (this._saving) return; /* 二重押しで2回送らないようにする */
     const shipDate = $('#sd-' + id).value, carrier = $('#sca-' + id).value, tracking = $('#st-' + id).value.trim();
     if (!shipDate || !tracking) { toast('発送日と伝票番号を入力してください', true); return; }
     const o = this.D.orders.find(x => x.id === id);
+    this._saving = true;
     /* 業務用は実重量で金額を確定する。空欄はご注文どおり */
     const actual = o && o.btob ? (o.items || []).map((it, k) => ({ i: k, g: +(($('#ag-' + id + '-' + k) || {}).value || 0) })) : null;
     try {
@@ -2983,6 +3101,7 @@ const Shop = {
       toast('保存しました'); this.render();
       if (r.order.hasEmail && !r.order.shipMailSent) this.mail(id);
     } catch (e) { toast(e.message, true); }
+    finally { this._saving = false; }
   }
 };
 
@@ -3043,7 +3162,7 @@ const Btob = {
     return todo ? '金額がまだの部位：' + todo + '件' : '';
   },
   render() {
-    const D = this.D, rows = D.rows;
+    const D = this.D, rows = D.rows, keepY = window.scrollY || 0; /* 保存しても一番上に戻らないようにする */
     $('#app').innerHTML = brandBar('BtoB 価格', `<button class="btn sm" onclick="Btob.logout()">ログアウト</button>`) + `
     <div class="wrap">
       <div class="card">
@@ -3066,6 +3185,7 @@ const Btob = {
         </div>
       </div>
     </div>`;
+    if (keepY) window.scrollTo(0, keepY);
   },
   rowHtml(r, i) {
     return `<div class="card" style="padding:10px;margin:8px 0" id="btob-r${i}">
