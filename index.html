@@ -763,6 +763,22 @@ const regionShip = (eid, addr, zip, g) => {
 const roomTempEvent = eid => eid === NEGI_EVENT;
 /* BtoB（業務用）：梅本さんが入れた部位だけを出す。通常商品（小売価格）は出さない */
 const isBtobEvent = eid => eid === 'BTOB';
+/* 領収書の宛名の敬称：会社・団体は「御中」、個人は「様」。
+   すでに敬称が付いていれば足さない。注文側で決めてあればそれを優先する */
+const COMPANY_RE = /(株式会社|有限会社|合同会社|合名会社|合資会社|相互会社|一般社団法人|公益社団法人|一般財団法人|公益財団法人|社会福祉法人|医療法人|学校法人|宗教法人|特定非営利活動法人|独立行政法人|国立大学法人|協同組合|農業協同組合|漁業協同組合|生活協同組合|企業組合|事業協同組合|\(株\)|（株）|\(有\)|（有）|\(同\)|（同）|㈱|㈲|Inc\b|Ltd\b|LLC|L\.L\.C|Corp\b|Co\.|Company|GmbH|S\.A\.)/i;
+function honorific(name, forced) {
+  const t = String(name || '').trim();
+  if (!t) return '';
+  if (/(様|御中|殿|さま|さん)$/.test(t)) return '';   // もう付いている
+  if (forced === '様' || forced === '御中') return forced;
+  return COMPANY_RE.test(t) ? '御中' : '様';
+}
+/* 「株式会社〇〇　御中」のように、宛名と敬称をつなげた文字 */
+function receiptName(o) {
+  const t = String(((o && (o.receiptTo || o.name)) || '')).trim();
+  const k = honorific(t, o && o.receiptHon);
+  return k ? t + '　' + k : t;
+}
 /* 会（参加費制）のイベントか。お肉ではなく参加費だけを受け付ける */
 const isKai = ev => !!(ev && ev.kai);
 const kaiFee = ev => Math.max(0, +((ev && ev.fee) || 0));
@@ -797,6 +813,28 @@ const hopeMin = () => new Date(Date.now() + 7 * 864e5 + 9 * 36e5).toISOString().
 /* 業務用は在庫確認のうえ手配するので、最短3日後から選べるようにする */
 const btobHopeMin = () => new Date(Date.now() + 3 * 864e5 + 9 * 36e5).toISOString().slice(0, 10);
 const HOPE_TAG = '【ご希望の納品日】';
+/* 発送希望日。注文の hopeDate を正とし、入っていない古い注文は備考の
+   【お届け希望日】【ご希望の納品日】から読む（牛尾さん 2026-12-21） */
+const HOPE_RX = /【(?:お届け希望日|ご希望の納品日)】\s*(\d{4})年\s*(\d{1,2})月\s*(\d{1,2})日/;
+function hopeDateOf(o) {
+  if (o && o.hopeDate) return String(o.hopeDate);
+  const m = String((o && o.note) || '').match(HOPE_RX);
+  const pad = n => ('0' + n).slice(-2);
+  return m ? m[1] + '-' + pad(+m[2]) + '-' + pad(+m[3]) : '';
+}
+/* 希望日まであと何日か。過ぎていればマイナス */
+const hopeLeft = iso => iso ? Math.round((new Date(iso + 'T00:00:00+09:00') - new Date(today() + 'T00:00:00+09:00')) / 864e5) : null;
+/* 希望日の表示。「12月24日（あと3日）」のように出す */
+function hopeLabel(iso) {
+  if (!iso) return '';
+  const d = hopeLeft(iso);
+  return jdate(iso) + (d === 0 ? '（本日）' : d > 0 ? '（あと' + d + '日）' : '（' + (-d) + '日前）');
+}
+/* 備考の中の希望日の行を入れ替える。発注通知や精肉店の画面にも流すため */
+function noteWithHope(note, iso, tag) {
+  const rest = String(note || '').replace(/【(?:お届け希望日|ご希望の納品日)】[^\n]*\n?/g, '');
+  return (iso ? (tag || '【お届け希望日】') + jdate(iso) + '\n' : '') + rest;
+}
 /* 備考の先頭に入れた納品日を取り出す */
 const hopeOf = note => { const m = String(note || '').match(/【ご希望の納品日】([^\n]*)/); return m ? m[1].trim() : ''; };
 const setOf = p => (p && (OSEIBO_BY_NAME[(p.cat || '') + ' ' + (p.name || '')] || OSEIBO_BY_NAME[p.name || ''])) || null;
@@ -1887,9 +1925,10 @@ const Customer = {
       ${f.noshi ? `<label class="f">表書き</label><select class="in" onchange="Customer.set('noshiType',this.value)">${['御歳暮', '御年賀', '寒中御見舞', '御礼'].map(t => `<option ${f.noshiType === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
       <label class="f">お名前（名入れ）<span class="opt">空欄ならご注文者のお名前で入れます</span></label><input class="in" placeholder="例）栗原" value="${h(f.noshiName)}" oninput="Customer.set('noshiName',this.value)">` : ''}
     </div>
-    <div class="card"><h3>お届け希望日<span class="opt" style="margin-left:6px">任意</span></h3>
-      <input class="in" type="date" min="${h(hopeMin())}" max="${h(OSEIBO_HOPE_MAX)}" value="${h(f.hopeDate)}" onchange="Customer.set('hopeDate',this.value)">
-      <p class="hint" style="margin:8px 0 0">ご指定がなければ、準備が整い次第お送りします。</p></div>` : ''}
+    ` : ''}
+    ${this.askHope() ? `<div class="card"><h3>お届け希望日<span class="opt" style="margin-left:6px">任意</span></h3>
+      <input class="in" type="date" min="${h(hopeMin())}" ${shipFreeEvent(this.C.eid) ? `max="${h(OSEIBO_HOPE_MAX)}"` : ''} value="${h(f.hopeDate)}" onchange="Customer.set('hopeDate',this.value)">
+      <p class="hint" style="margin:8px 0 0">ご指定がなければ、準備が整い次第お送りします。お届けまで1週間ほどいただきます。</p></div>` : ''}
     ${isBtobEvent(this.C.eid) ? `<div class="card"><h3>ご希望の納品日<span class="opt" style="margin-left:6px">任意</span></h3>
       <input class="in" type="date" min="${h(btobHopeMin())}" value="${h(f.hopeDate)}" onchange="Customer.set('hopeDate',this.value)">
       <p class="hint" style="margin:8px 0 0">在庫を確認のうえ、お届けできる日をご連絡します。</p></div>` : ''}
@@ -1941,10 +1980,11 @@ const Customer = {
       <dt>お名前</dt><dd>${h(f.name)} 様</dd><dt>メール</dt><dd>${h(f.email)}</dd><dt>電話</dt><dd>${h(f.phone)}</dd>
       ${this.kai() ? '' : `<dt>ご住所</dt><dd>〒${h(f.zip)}<br>${h(f.address)}</dd>`}
       ${this.kai() ? '' : `<dt>お届け先</dt><dd>${f.shipOn ? `${h(f.shipName)} 様<br>〒${h(f.shipZip)} ${h(f.shipAddress)}${f.shipPhone ? '<br>' + h(f.shipPhone) : ''}` : 'ご住所と同じ'}</dd>`}
-      ${shipFreeEvent(C.eid) ? `<dt>のし</dt><dd>${f.noshi ? h(f.noshiType) + '／' + h(f.noshiName || f.name) : '付けない'}</dd><dt>お届け希望日</dt><dd>${f.hopeDate ? h(jdate(f.hopeDate)) : '指定なし'}</dd>` : ''}
+      ${shipFreeEvent(C.eid) ? `<dt>のし</dt><dd>${f.noshi ? h(f.noshiType) + '／' + h(f.noshiName || f.name) : '付けない'}</dd>` : ''}
+      ${this.askHope() ? `<dt>お届け希望日</dt><dd>${f.hopeDate ? h(jdate(f.hopeDate)) : '指定なし'}</dd>` : ''}
       ${isBtobEvent(C.eid) ? `<dt>ご希望の納品日</dt><dd>${f.hopeDate ? h(jdate(f.hopeDate)) : '指定なし'}</dd>` : ''}
       ${this.kai() ? `<dt>ご参加人数</dt><dd>${+f.people || 0} 名${kaiMixText(kaiMix(f)) ? '<br><span class="xs mut">' + h(kaiMixText(kaiMix(f))) + '</span>' : ''}</dd>` : `<dt>保存状態</dt><dd>${h(f.storage)}</dd>`}<dt>お支払い</dt><dd>${this.kai() ? h(payLabel(f.payment)) + '（当日、会場でお支払い）' : isBtobEvent(this.C.eid) ? '後払い（銀行振込）・発送後にご請求' : this.bankOnly() ? '銀行振込（ご注文後にご案内する口座へお振込み）' : h(payLabel(f.payment)) + '（この場でお支払い）'}</dd>
-      <dt>領収書</dt><dd>${f.receipt ? '必要（宛名：' + h(f.receiptTo || f.name) + ' 様）' : '不要'}</dd>
+      <dt>領収書</dt><dd>${f.receipt ? '必要（宛名：' + h(receiptName(f)) + '）' : '不要'}</dd>
       ${f.note ? `<dt>備考</dt><dd>${h(f.note)}</dd>` : ''}</dl>
       <button class="btn sm" onclick="Customer.go(2)" style="margin-top:10px">${this.kai() ? 'お申し込み者さまを変更' : 'お客様情報を変更'}</button></div>
     <p class="sm mut">${h(C.S.deliveryNote || '')}</p>`;
@@ -1956,6 +1996,7 @@ const Customer = {
     const order = { eventId: C.ev.id, clientKey: f.clientKey, name: f.name, email: f.email, phone: f.phone, zip: f.zip, address: f.address,
       shipTo: f.shipOn ? { on: true, name: f.shipName, phone: f.shipPhone, zip: f.shipZip, address: f.shipAddress } : { on: false },
       storage: f.storage, payment: this.bankOnly() ? '振込' : f.payment, receipt: f.receipt, receiptTo: f.receiptTo, note: this.noteWithGift(),
+      hopeDate: isKai(C.ev) ? '' : (f.hopeDate || ''),
       people: isKai(C.ev) ? (+f.people || 0) : undefined,
       alc: isKai(C.ev) ? (+f.alc || 0) : undefined, noalc: isKai(C.ev) ? (+f.noalc || 0) : undefined,
       items: this.items().map(i => ({ pid: i.pid, g: i.g, count: i.count })) };
@@ -1975,13 +2016,14 @@ const Customer = {
       if (f.note) l.push(f.note);
       return l.join('\n');
     }
-    if (!shipFreeEvent(this.C.eid)) return f.note;
     const l = [];
-    if (f.noshi) l.push('【のし】' + f.noshiType + '／' + (f.noshiName || f.name));
-    if (f.hopeDate) l.push('【お届け希望日】' + jdate(f.hopeDate));
+    if (shipFreeEvent(this.C.eid) && f.noshi) l.push('【のし】' + f.noshiType + '／' + (f.noshiName || f.name));
+    if (this.askHope() && f.hopeDate) l.push('【お届け希望日】' + jdate(f.hopeDate));
     if (f.note) l.push(f.note);
     return l.join('\n');
   },
+  /* 発送希望日を聞くか。会は発送がないので聞かない。業務用は専用の欄がある */
+  askHope() { return !this.kai() && !isBtobEvent(this.C.eid); },
   /* 同じ内容で別の方に贈る。ご注文者の情報と商品はそのまま、お届け先だけ空にする。
      （お歳暮は1回のご注文につきお届け先1件のため。2026-11-16） */
   again() {
@@ -2283,10 +2325,10 @@ const Admin = {
     const A = this.A, ev = eid || (A.ev !== 'all' ? A.ev : (A.events[0] || {}).id);
     const ke = (A.events || []).find(x => x.id === ev);
     if (ke && ke.kai) {
-      this.E = { id: '', eventId: ev, source: 'スタッフ', kai: true, fee: +ke.fee || 0, feeNo: kaiFeeNo(ke), kaiCosts: (ke.kaiCosts || []).slice(), people: 1, alc: 1, noalc: 0, name: '', email: '', phone: '', zip: '', address: '', shipTo: { on: false }, storage: '', payment: '', receipt: false, receiptTo: '', note: '', items: [], extras: [], status: '受付', paid: false, paidAt: '', mail: { confirm: false, ship: false }, checks: '', memo: '', shipDate: '', carrier: '', tracking: '', markup: 0 };
+      this.E = { id: '', eventId: ev, source: 'スタッフ', kai: true, fee: +ke.fee || 0, feeNo: kaiFeeNo(ke), kaiCosts: (ke.kaiCosts || []).slice(), people: 1, alc: 1, noalc: 0, name: '', email: '', phone: '', zip: '', address: '', shipTo: { on: false }, storage: '', payment: '', receipt: false, receiptTo: '', receiptHon: '', note: '', items: [], extras: [], status: '受付', paid: false, paidAt: '', mail: { confirm: false, ship: false }, checks: '', memo: '', shipDate: '', carrier: '', tracking: '', markup: 0 };
       this.snapE(); closeSheet(); this.renderEdit(); return;
     }
-    this.E = { id: '', eventId: ev, source: 'スタッフ', name: '', email: '', phone: '', zip: '', address: '', shipTo: { on: false }, storage: roomTempEvent(ev) ? '常温' : '', payment: '', receipt: false, receiptTo: '', note: '', items: [], extras: [], status: '受付', paid: false, paidAt: '', mail: { confirm: false, ship: false }, checks: '', memo: '', shipDate: '', carrier: 'ヤマト運輸', tracking: '', markup: this.evMarkup(ev) };
+    this.E = { id: '', eventId: ev, source: 'スタッフ', name: '', email: '', phone: '', zip: '', address: '', shipTo: { on: false }, storage: roomTempEvent(ev) ? '常温' : '', payment: '', receipt: false, receiptTo: '', receiptHon: '', note: '', items: [], extras: [], status: '受付', paid: false, paidAt: '', mail: { confirm: false, ship: false }, checks: '', memo: '', hopeDate: '', shipDate: '', carrier: 'ヤマト運輸', tracking: '', markup: this.evMarkup(ev) };
     this.addItem(true); this.snapE(); this.renderEdit();
   },
   /* 出席名簿など、別の画面から注文を開いた時に、閉じたらそこへ戻すための覚え書き */
@@ -2383,12 +2425,19 @@ const Admin = {
         <label class="f">保存状態</label>${segE('storage', roomTempEvent(E.eventId) ? ['常温'] : ['冷凍', '冷蔵'])}`}
         <label class="tog"><input type="checkbox" ${E.receipt ? 'checked' : ''} onchange="Admin.setE('receipt',this.checked,1)">領収書が必要</label>
         ${E.kai ? '' : `<label class="tog"><input type="checkbox" ${E.noBack ? 'checked' : ''} onchange="Admin.setE('noBack',this.checked,1)">販売店バックなし（個人販売）</label>`}
-        ${E.receipt ? fld('receiptTo', '領収書の宛名', { ph: E.name }) : ''}
+        ${E.receipt ? `<div class="g2"><div>${fld('receiptTo', '領収書の宛名', { ph: E.name })}</div>
+          <div><label class="f">敬称</label><select class="in" onchange="Admin.setE('receiptHon',this.value,1)">
+            ${['', '様', '御中'].map(k => `<option value="${k}" ${(E.receiptHon || '') === k ? 'selected' : ''}>${k || '自動（' + (honorific(E.receiptTo || E.name) || 'なし') + '）'}</option>`).join('')}
+          </select></div></div>
+          <p class="hint" style="margin-top:4px">領収書とメールの宛名は「${h(receiptName(E))}」になります。会社名は御中、個人名は様に自動で分けます。</p>` : ''}
         <label class="f">備考（お客様から）</label><textarea class="in" oninput="Admin.setE('note',this.value)">${h(E.note)}</textarea>
       </div>
       ${E.kai ? `<div class="card"><h3>メール</h3>
         <div class="row wrapf"><label class="tog"><input type="checkbox" ${E.mail.confirm ? 'checked' : ''} onchange="Admin.setE('mail.confirm',this.checked)">確認メール送信済み</label><label class="tog"><input type="checkbox" ${E.mail.receipt ? 'checked' : ''} onchange="Admin.setE('mail.receipt',this.checked)">領収書メール送信済み</label></div>
       </div>` : `<div class="card"><h3>発送</h3>
+        <label class="f">発送希望日<span class="opt">お客様のご希望。電話やLINEで聞いた日もここに入れてください</span></label>
+        <input class="in" type="date" value="${h(hopeDateOf(E))}" onchange="Admin.setHopeE(this.value)">
+        <p class="hint" style="margin:4px 0 10px">${hopeDateOf(E) ? 'お届け希望 ' + h(hopeLabel(hopeDateOf(E))) + '。発送日・伝票番号が空のままだと、希望日の3日前から毎朝8時にLINEでお知らせします。' : '指定なし。入れると、希望日が近いのに未発送のときLINEでお知らせします。'}</p>
         <div class="g2"><div>${fld('shipDate', '発送日', { type: 'date' })}</div><div><label class="f">配送業者</label><select class="in" onchange="Admin.setE('carrier',this.value)">${CARRIERS.map(c => `<option ${E.carrier === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div></div>
         ${fld('tracking', '伝票番号', { ph: '精肉店が入力します' })}
         <div class="row wrapf" style="margin-top:10px"><label class="tog"><input type="checkbox" ${E.mail.confirm ? 'checked' : ''} onchange="Admin.setE('mail.confirm',this.checked)">確認メール送信済み</label><label class="tog"><input type="checkbox" ${E.mail.ship ? 'checked' : ''} onchange="Admin.setE('mail.ship',this.checked)">発送メール送信済み</label><label class="tog"><input type="checkbox" ${E.mail.receipt || E.mail.paid ? 'checked' : ''} onchange="Admin.setE('mail.receipt',this.checked)">領収書メール送信済み</label><label class="tog"><input type="checkbox" ${E.mail.remind ? 'checked' : ''} onchange="Admin.setE('mail.remind',this.checked)">催促メール送信済み</label></div>
@@ -2434,6 +2483,14 @@ const Admin = {
     if (re) this.rerenderEdit();
   },
   rerenderEdit() { const s = $('#sheet').scrollTop; this.renderEdit(); $('#sheet').scrollTop = s; },
+  /* 発送希望日。備考の【お届け希望日】の行も合わせて書き換える。
+     精肉店の画面・碓永さんへの発注通知・発送のお知らせLINEが、同じ日付を見るようにするため */
+  setHopeE(v) {
+    const E = this.E;
+    E.hopeDate = v || '';
+    E.note = noteWithHope(E.note, E.hopeDate, isBtobEvent(E.eventId) ? HOPE_TAG : '【お届け希望日】');
+    this.rerenderEdit();
+  },
   /* 会：この申込の全員をアルコール／ノンアルコールのどちらかに寄せる */
   allMix(key) {
     const n = Math.max(1, kaiMix(this.E).people);
@@ -2555,7 +2612,7 @@ const Admin = {
       if (kind === 'paid' || kind === 'receipt') {
         return {
           subject: `【${S.sellerName || 'NATURE KOBE'}】ご参加ありがとうございました／お支払いの確認（受付番号 ${E.id}）`,
-          body: `${E.name} 様\n\nこのたびは${ev.name ? '「' + ev.name + '」へ' : ''}ご参加いただき、誠にありがとうございました。\n下記のとおり、参加費のお支払いを確認いたしました。\n\n■受付番号：${E.id}\n■ご参加人数：${mx.people}名${naka}\n${uchiwake}\n■お支払い金額：${yen(o.total)}（税込）\n■お支払い日：${E.paidAt ? jdate(E.paidAt) : jdate(today())}\n■お支払い方法：${payLabel(E.payment)}\n${E.receipt ? `\nご依頼の領収書（宛名：${E.receiptTo || E.name} 様）をPDFで添付いたします。\n` : ''}\nまたのご参加を心よりお待ちしております。\n\nご不明な点がございましたら、本メールにご返信ください。\n\n${sig}`
+          body: `${E.name} 様\n\nこのたびは${ev.name ? '「' + ev.name + '」へ' : ''}ご参加いただき、誠にありがとうございました。\n下記のとおり、参加費のお支払いを確認いたしました。\n\n■受付番号：${E.id}\n■ご参加人数：${mx.people}名${naka}\n${uchiwake}\n■お支払い金額：${yen(o.total)}（税込）\n■お支払い日：${E.paidAt ? jdate(E.paidAt) : jdate(today())}\n■お支払い方法：${payLabel(E.payment)}\n${E.receipt ? `\nご依頼の領収書（宛名：${receiptName(E)}）をPDFで添付いたします。\n` : ''}\nまたのご参加を心よりお待ちしております。\n\nご不明な点がございましたら、本メールにご返信ください。\n\n${sig}`
         };
       }
       return {
@@ -2568,13 +2625,13 @@ const Admin = {
       const netDue = E.payment === '振込' && !E.paid ? `■お振込先：\n${S.bankInfo || '（別途ご案内いたします）'}\n■お振込期限：ご注文日から7日以内（${jdate(new Date(new Date(String(E.createdAt || '').slice(0, 10) + 'T00:00:00+09:00').getTime() + 7 * 864e5 + 9 * 36e5).toISOString().slice(0, 10))}）\n` : '';
       return {
         subject: `【${S.sellerName || 'NATURE KOBE'}】ご注文ありがとうございます（注文番号 ${E.id}）`,
-        body: `${E.name} 様\n\nこのたびは${ev.name ? '「' + ev.name + '」にて、' : ''}但馬牛・神戸ビーフをご注文いただき、誠にありがとうございます。\n以下の内容でご注文を承りました。\n\n■注文番号：${E.id}\n\n■ご注文内容\n${lines.join('\n')}\n\n小計（税抜）　${yen(o.subtotal)}\n${o.shipping ? '送料　' + yen(o.shipping) + '\n' : ''}${o.shipping && o.shipTaxRate !== o.taxRate ? `消費税（お肉 ${o.taxRate}%）　${yen(o.taxFood)}\n消費税（送料 ${o.shipTaxRate}%）　${yen(o.taxShip)}\n` : `消費税（${o.taxRate}%）　${yen(o.tax)}\n`}合計（税込）　${yen(o.total)}\n${variable ? '※価格変動の商品は、部位・入荷状況により金額が変わる場合がございます。確定しましたら改めてご連絡いたします。\n' : ''}\n■お届け先\n${dest}\n\n■保存状態：${E.storage || '（ご希望をお知らせください）'}\n■お支払い方法：${pay}\n${netDue}${E.receipt ? `■領収書：ご用意いたします（宛名：${E.receiptTo || E.name} 様）\n` : ''}${E.note ? `■備考：${E.note}\n` : ''}■販売者：${S.sellerName || 'NATURE KOBE'}${S.processorName ? '（加工元：' + S.processorName + '）' : ''}\n\n${S.deliveryNote || ''}\n発送の際は、配送伝票番号をあらためてご連絡いたします。\n\nご不明な点がございましたら、本メールにご返信ください。\n今後ともよろしくお願いいたします。\n\n${sig}`
+        body: `${E.name} 様\n\nこのたびは${ev.name ? '「' + ev.name + '」にて、' : ''}但馬牛・神戸ビーフをご注文いただき、誠にありがとうございます。\n以下の内容でご注文を承りました。\n\n■注文番号：${E.id}\n\n■ご注文内容\n${lines.join('\n')}\n\n小計（税抜）　${yen(o.subtotal)}\n${o.shipping ? '送料　' + yen(o.shipping) + '\n' : ''}${o.shipping && o.shipTaxRate !== o.taxRate ? `消費税（お肉 ${o.taxRate}%）　${yen(o.taxFood)}\n消費税（送料 ${o.shipTaxRate}%）　${yen(o.taxShip)}\n` : `消費税（${o.taxRate}%）　${yen(o.tax)}\n`}合計（税込）　${yen(o.total)}\n${variable ? '※価格変動の商品は、部位・入荷状況により金額が変わる場合がございます。確定しましたら改めてご連絡いたします。\n' : ''}\n■お届け先\n${dest}\n\n■保存状態：${E.storage || '（ご希望をお知らせください）'}\n■お支払い方法：${pay}\n${netDue}${E.receipt ? `■領収書：ご用意いたします（宛名：${receiptName(E)}）\n` : ''}${E.note ? `■備考：${E.note}\n` : ''}■販売者：${S.sellerName || 'NATURE KOBE'}${S.processorName ? '（加工元：' + S.processorName + '）' : ''}\n\n${S.deliveryNote || ''}\n発送の際は、配送伝票番号をあらためてご連絡いたします。\n\nご不明な点がございましたら、本メールにご返信ください。\n今後ともよろしくお願いいたします。\n\n${sig}`
       };
     }
     if (kind === 'paid') {
       return {
         subject: `【${S.sellerName || 'NATURE KOBE'}】ご入金確認のお知らせ（注文番号 ${E.id}）`,
-        body: `${E.name} 様\n\nこのたびは${ev.name ? '「' + ev.name + '」にて、' : ''}但馬牛・神戸ビーフをご注文いただき、誠にありがとうございました。\n下記のとおり、ご入金を確認いたしました。\n\n■注文番号：${E.id}\n■ご入金額：${yen(o.total)}（税込）\n■ご入金日：${E.paidAt ? jdate(E.paidAt) : jdate(today())}\n■お支払い方法：${E.payment === '振込' ? '銀行振込' : E.payment === '当日現金' ? '現金' : (E.payment || '')}\n${E.receipt ? `\nご依頼の領収書（宛名：${E.receiptTo || E.name} 様）をPDFで添付いたします。\n` : ''}\nお届けしたお肉はお楽しみいただけましたでしょうか。\nご感想やお気づきの点がございましたら、本メールにご返信いただけますと励みになります。\n\n今後も生産者に近いところから、品質の良い但馬牛・神戸ビーフをお届けしてまいります。\n次回の販売会のご案内もお送りいたしますので、またのご利用を心よりお待ちしております。\n\n■販売者：${S.sellerName || 'NATURE KOBE'}${S.processorName ? '（加工元：' + S.processorName + '）' : ''}\n\n${sig}`
+        body: `${E.name} 様\n\nこのたびは${ev.name ? '「' + ev.name + '」にて、' : ''}但馬牛・神戸ビーフをご注文いただき、誠にありがとうございました。\n下記のとおり、ご入金を確認いたしました。\n\n■注文番号：${E.id}\n■ご入金額：${yen(o.total)}（税込）\n■ご入金日：${E.paidAt ? jdate(E.paidAt) : jdate(today())}\n■お支払い方法：${E.payment === '振込' ? '銀行振込' : E.payment === '当日現金' ? '現金' : (E.payment || '')}\n${E.receipt ? `\nご依頼の領収書（宛名：${receiptName(E)}）をPDFで添付いたします。\n` : ''}\nお届けしたお肉はお楽しみいただけましたでしょうか。\nご感想やお気づきの点がございましたら、本メールにご返信いただけますと励みになります。\n\n今後も生産者に近いところから、品質の良い但馬牛・神戸ビーフをお届けしてまいります。\n次回の販売会のご案内もお送りいたしますので、またのご利用を心よりお待ちしております。\n\n■販売者：${S.sellerName || 'NATURE KOBE'}${S.processorName ? '（加工元：' + S.processorName + '）' : ''}\n\n${sig}`
       };
     }
     const future = E.shipDate && E.shipDate > today();
@@ -2617,13 +2674,37 @@ const Admin = {
     if (beef) hit.unshift('但馬牛・神戸ビーフ');
     return (hit.length ? hit.join('、') : 'お品') + '代として';
   },
-  receipt() {
-    const E = this.E, o = this.calcE(), S = this.A.settings;
+  /* 領収書PDF。スマホでは印刷画面が開かないことがあるので、サーバー（GAS）で
+     PDFを作ってファイルとして受け取る。保存すればLINEやメールにそのまま添付できる。
+     （牛尾さん 2026-12-21）作れないときは、今までどおり印刷画面を開く */
+  async receipt() {
+    const E = this.E;
     if (!E.paid) toast('まだ入金済みになっていません（発行はできます）', true);
+    if (!E.id || DEMO) return this.receiptPrint();
+    openSheet('<h3>領収書PDF</h3><p class="sm mut">PDFを作っています…</p>');
+    try {
+      const r = await api('receiptPdf', { pass: this.pass(), id: E.id });
+      const bin = atob(String(r.pdf || '')), buf = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      if (this._pdfUrl) URL.revokeObjectURL(this._pdfUrl);
+      this._pdfUrl = URL.createObjectURL(new Blob([buf], { type: 'application/pdf' }));
+      const name = '領収書_' + E.id + '.pdf';
+      openSheet(`<h3>領収書PDF</h3><p class="sm">${h(receiptName(E))}　${h(E.id)}</p>
+        <div class="row wrapf" style="margin-top:10px"><a class="btn gold" href="${h(this._pdfUrl)}" target="_blank" rel="noopener">PDFを開く</a><a class="btn" href="${h(this._pdfUrl)}" download="${h(name)}">PDFを保存</a></div>
+        <p class="hint">保存したPDFは、LINEやメールにそのまま添付して送れます。<br>iPhoneは「PDFを開く」→ 共有ボタン からLINEに送れます。</p>
+        <div class="row wrapf" style="margin-top:10px"><button class="btn sm" onclick="Admin.receiptPrint()">印刷画面で作る</button><button class="btn sm" onclick="Admin.renderEdit()">注文に戻る</button></div>`);
+    } catch (e) {
+      this.renderEdit();
+      toast('PDFが作れませんでした（' + e.message + '）。印刷画面を開きます', true);
+      this.receiptPrint();
+    }
+  },
+  receiptPrint() {
+    const E = this.E, o = this.calcE(), S = this.A.settings;
     const d = E.paidAt || today();
     $('#print').innerHTML = `<div class="rc"><h1>領収書</h1>
       <div class="no"><span>No. ${h(E.id)}</span><span>発行日　${h(jdate(d))}</span></div>
-      <div class="to">${h(E.receiptTo || E.name)}　様</div>
+      <div class="to">${h(receiptName(E))}</div>
       <div class="amt">金額　${yen(o.total)} −<span style="font-size:15px">（税込）</span></div>
       <div class="tadashi">但し　${h(this.receiptTadashi(E))}</div><div class="tadashi">上記正に領収いたしました。</div>
       <div class="bd2"><div><table><tr><td colspan="2">内訳</td></tr>${E.kai ? this.kaiReceiptRows(o) : o.shipping && o.shipTaxRate !== o.taxRate ? `<tr><td>${o.taxRate}%対象（税抜）</td><td class="right">${yen(o.subtotal)}</td></tr><tr><td>　消費税額（${o.taxRate}%）</td><td class="right">${yen(o.taxFood)}</td></tr><tr><td>${o.shipTaxRate}%対象（送料・税抜）</td><td class="right">${yen(o.shipping)}</td></tr><tr><td>　消費税額（${o.shipTaxRate}%）</td><td class="right">${yen(o.taxShip)}</td></tr>` : `<tr><td>税抜金額</td><td class="right">${yen(o.subtotal + o.shipping)}</td></tr><tr><td>消費税額（${o.taxRate}%）</td><td class="right">${yen(o.tax)}</td></tr>`}${E.kai ? '' : `<tr><td>消費税額 合計</td><td class="right">${yen(o.tax)}</td></tr>`}</table>${!E.kai && o.taxRate === 8 ? '<p class="note8">※お肉は軽減税率（8%）対象です。</p>' : ''}</div>
@@ -2977,7 +3058,7 @@ const Shop = {
     if (keepY) window.scrollTo(0, keepY);
   },
   card(o, evn) {
-    return `<div class="card" id="sc-${o.id}"><div class="row wrapf"><b style="font-size:17px">${h(shipName(o))} 様</b><span class="store ${o.storage || 'none'}">${h(o.storage || '保存状態 未定')}</span><span class="chip c-${o.status}">${o.status === '発注済' ? '未発送' : '発送済'}</span>${o.shipMailSent ? '<span class="chip c-paid">発送メール送信済</span>' : ''}</div>
+    return `<div class="card" id="sc-${o.id}"><div class="row wrapf"><b style="font-size:17px">${h(shipName(o))} 様</b><span class="store ${o.storage || 'none'}">${h(o.storage || '保存状態 未定')}</span><span class="chip c-${o.status}">${o.status === '発注済' ? '未発送' : '発送済'}</span>${o.shipMailSent ? '<span class="chip c-paid">発送メール送信済</span>' : ''}${hopeDateOf(o) ? `<span class="chip ${o.status === '発注済' && hopeLeft(hopeDateOf(o)) <= 3 ? 'c-warn' : ''}">お届け希望 ${h(hopeLabel(hopeDateOf(o)))}</span>` : ''}</div>
       <div class="xs mut">${h(o.id)}　${h(evn)}${o.shipTo && o.shipTo.on ? `　（ご注文者：${h(o.name)} 様）` : ''}</div>
       <div style="margin:8px 0" class="sm">${h(shipAddr(o))}<br>TEL ${h(shipTel(o) || '（なし）')}</div>
       <table class="agg">${o.items.map((i, k) => `<tr><td>${h(i.name)}${i.note ? `<div class="xs mut">${h(i.note)}</div>` : ''}</td><td class="n">${gl(i.g)} × ${i.count}${o.btob ? `<div style="margin-top:3px"><input class="in" style="max-width:110px;display:inline-block" type="number" inputmode="numeric" min="0" step="10" aria-label="実重量（g）" id="ag-${h(o.id)}-${k}" value="${i.aG || ''}" placeholder="${(+i.g || 0) * (+i.count || 0)}" oninput="Shop.updBill('${h(o.id)}')"><span class="lb">g 実測</span></div>` : ''}</td></tr>`).join('')}${(o.extras || []).map(x => `<tr><td colspan="2">${h(x.name)}</td></tr>`).join('')}</table>
