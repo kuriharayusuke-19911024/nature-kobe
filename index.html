@@ -833,7 +833,11 @@ function hopeLabel(iso) {
 /* 備考の中の希望日の行を入れ替える。発注通知や精肉店の画面にも流すため */
 function noteWithHope(note, iso, tag) {
   const rest = String(note || '').replace(/【(?:お届け希望日|ご希望の納品日)】[^\n]*\n?/g, '');
-  return (iso ? (tag || '【お届け希望日】') + jdate(iso) + '\n' : '') + rest;
+  if (!iso) return rest;
+  const line = (tag || '【お届け希望日】') + jdate(iso);
+  /* のしの行があれば、その次に入れる（お客様が入力したときと同じ並びにする） */
+  const m = rest.match(/^【のし】[^\n]*\n?/);
+  return m ? m[0] + line + '\n' + rest.slice(m[0].length) : line + '\n' + rest;
 }
 /* 備考の先頭に入れた納品日を取り出す */
 const hopeOf = note => { const m = String(note || '').match(/【ご希望の納品日】([^\n]*)/); return m ? m[1].trim() : ''; };
