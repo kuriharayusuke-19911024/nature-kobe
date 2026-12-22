@@ -497,7 +497,7 @@ function reportText(R){
 const V={};
 function feedCalc(m){ // 実際に使った飼料費＝前月末の在庫＋当月の飼料費（請求書）−当月末の在庫
   const bc=barnCost(m+'-01',monthEnd(m));const cur=(S.feedstock.find(d=>d.id===m)||{}).amounts||{},prev=(S.feedstock.find(d=>d.id===monthAdd(m,-1))||{}).amounts||{};
-  const rows=cfg().farms.map(b=>{const x=bc[b]||{cats:{},hd:0};const buy=x.cats['飼料費']||0;const open=num(prev[b]),close=num(cur[b]);
+  const rows=cfg().farms.map(b=>{const x=bc[b]||{cats:{},hd:0};const buy=x.feedBuy??(x.cats['飼料費']||0);const open=num(prev[b]),close=num(cur[b]);
     const used=close==null?null:(open||0)+buy-close;return {b,hd:x.hd,buy,open,close,used,per:used!=null&&x.hd?used/x.hd:null}});
   const done=rows.filter(r=>r.close!=null);
   return {rows,entered:done.length,buy:sum(rows.map(r=>r.buy)),open:sum(rows.map(r=>r.open||0)),close:sum(done.map(r=>r.close)),used:done.length?sum(done.map(r=>r.used)):null,hd:sum(done.map(r=>r.hd))}}
@@ -750,15 +750,16 @@ async function shipLink(rec){const c=findCattle(rec.earTag);
   if(c.status==='出荷'&&c.shipDate===rec.date){toast('保存しました');return}
   if(await save('cattle',c.id,{...strip(c),status:'出荷',shipDate:rec.date}))toast('保存しました。在庫の牛を「出荷済み」にしました')}
 const _rateCache={};
+const fsSig=()=>S.feedstock.map(d=>d.id+':'+(d._u||d.updatedAt||'')).join(',');
 function rateAt(farm,date){const setD=num(cfg().dailyCost);if(setD!=null)return {v:null,f:null,t:setD};
-  const m=ym(date);const key=m+'|'+S.invoices.length+'|'+S.cattle.length;let bc=_rateCache[key];
+  const m=ym(date);const key=m+'|'+S.invoices.length+'|'+S.cattle.length+'|'+fsSig();let bc=_rateCache[key];
   if(!bc){bc=_rateCache[key]=barnCost(fyStartM(m)+'-01',monthEnd(m))}
   const x=bc[farm];return x?{v:x.vPer,f:x.fPer,t:x.mgmt}:{v:null,f:null,t:null}}
 const laborCats=()=>{const l=cfg().laborCats;return (Array.isArray(l)&&l.length?l:['給料','業務委託費']).map(normCat)};
 const _rateExCache={};
 function rateExAt(farm,date){ // 人件費（給料・業務委託費）を除いた1頭1日コスト（年度累計）
   const setD=num(cfg().dailyCost);if(setD!=null)return {d:null,i:null,o:null,t:setD};
-  const m=ym(date);const key=m+'|'+S.invoices.length+'|'+S.cattle.length+'|'+laborCats().join(',');let bc=_rateExCache[key];
+  const m=ym(date);const key=m+'|'+S.invoices.length+'|'+S.cattle.length+'|'+laborCats().join(',')+'|'+fsSig();let bc=_rateExCache[key];
   if(!bc){bc=_rateExCache[key]=barnCost(fyStartM(m)+'-01',monthEnd(m),laborCats())}
   const x=bc[farm];return x?{d:x.dPer,i:x.iPer,o:x.fPer,t:x.mgmt}:{d:null,i:null,o:null,t:null}}
 const taxK=()=>1+(num(cfg().taxRate)??8)/100;
@@ -800,6 +801,14 @@ function barnCost(from,to,excl){ // 牛舎ごとの経費と延べ頭日（使�
     if(eb&&(cfg().costCenters||[]).includes(eb)){const x=cc[eb]=cc[eb]||{direct:0,indirect:0,fixed:0,cats:{}};x.cats[cat]=(x.cats[cat]||0)+amt;x[k]+=amt;return}
     const tg=eb&&res[eb]?[[eb,1]]:barns.map(b=>[b,hdAll?res[b].hd/hdAll:1/barns.length]);
     tg.forEach(([b,w])=>{const x=res[b];x.cats[cat]=(x.cats[cat]||0)+amt*w;x[k]+=amt*w})});
+  // 飼料費は、前月末と当月末の飼料在庫が両方入っている月は「実際に使った額」（前月末在庫＋当月の請求書−当月末在庫）にする
+  barns.forEach(b=>{res[b].feedBuy=res[b].cats['飼料費']||0;res[b].feedAdj=0});
+  const fk=CLS_KEY[costClass('飼料費')];
+  if(fk&&!(excl&&excl.includes('飼料費'))&&from.slice(8)==='01'&&to===monthEnd(to.slice(0,7))){
+    for(let m=from.slice(0,7);m<=to.slice(0,7);m=monthAdd(m,1)){
+      const cur=(S.feedstock.find(d=>d.id===m)||{}).amounts||{},prev=(S.feedstock.find(d=>d.id===monthAdd(m,-1))||{}).amounts||{};
+      barns.forEach(b=>{const o=num(prev[b]),c=num(cur[b]);if(o!=null&&c!=null)res[b].feedAdj+=o-c})}
+    barns.forEach(b=>{const x=res[b];if(x.feedAdj){x.cats['飼料費']=(x.cats['飼料費']||0)+x.feedAdj;x[fk]+=x.feedAdj}})}
   barns.forEach(b=>{const x=res[b],per=v=>x.hd?v/x.hd:null;x.dPer=per(x.direct);x.iPer=per(x.indirect);x.vPer=per(x.direct+x.indirect);x.fPer=per(x.fixed);x.total=x.direct+x.indirect+x.fixed;x.mgmt=per(x.total)});
   return res}
 function costPool(from,to,o){ // 所有者の費用＝各牛舎の費用×（その所有者の頭日÷牛舎の頭日）
@@ -870,7 +879,7 @@ V.asset=()=>{
   <section class="sec"><div class="sec-h"><h2>牛舎別 1頭1日あたりのコスト</h2><span class="sub">請求書 ÷（使用頭数×対象日数）</span></div>
     ${barnTable(A.mo.bc,'今月')}
     ${barnTable(A.fy.bc,'年度累計（資産価値に使用）')}
-    <p class="sub" style="margin:0">直接変動費＝飼料費／間接変動費＝獣医費・診療費・薬剤費・水道費・光熱費・消耗品費・燃料費／固定費＝それ以外。変動費＝直接＋間接、飼育管理費＝変動費＋固定費。牛舎を決めにくい請求書は宛名で牛舎を決め（「目標・設定」で設定）、決まっていない宛名は頭数×日数の割合で各牛舎に分けます。${A.setD!=null?`<b>いまは「目標・設定」で決めた ${f0(A.setD)}円 を資産価値に使っています。</b>`:''}</p></section>
+    <p class="sub" style="margin:0">直接変動費＝飼料費（前月末と当月末の飼料在庫を入れた月は、在庫の増減を反映した実際に使った額）／間接変動費＝獣医費・診療費・薬剤費・水道費・光熱費・消耗品費・燃料費／固定費＝それ以外。変動費＝直接＋間接、飼育管理費＝変動費＋固定費。牛舎を決めにくい請求書は宛名で牛舎を決め（「目標・設定」で設定）、決まっていない宛名は頭数×日数の割合で各牛舎に分けます。${A.setD!=null?`<b>いまは「目標・設定」で決めた ${f0(A.setD)}円 を資産価値に使っています。</b>`:''}</p></section>
   <section class="sec"><div class="sec-h"><h2>1頭ごとの資産価値（育成・肥育）</h2><span class="sub">${jpD(monthEnd(M))}時点</span></div>
     ${(()=>{const L=A.stock.filter(x=>!FARM||x.c.farm===FARM);const fb=b=>A.fy.bc[b]||{};
       return table(['個体番号','耳標','区分','所有者','牛舎','導入日',{t:'飼養日数',n:1},{t:'変動費/日',n:1},{t:'固定費/日',n:1},{t:'取得価額',n:1},{t:'かかったコスト',n:1},{t:'資産価値',n:1},''],L.map(x=>[esc(x.c.earTag),esc(x.c.tagNo||''),esc(x.c.kind||'育成'),esc(x.c.owner||'—'),esc(x.c.farm||'—'),jpD(x.c.introDate),x.d+'日',A.setD!=null?'—':fb(x.c.farm).vPer!=null?f0(fb(x.c.farm).vPer)+'円':'—',A.setD!=null?'—':fb(x.c.farm).fPer!=null?f0(fb(x.c.farm).fPer)+'円':'—',yen(x.p),yen(x.cost),`<b>${yen(x.val)}</b>`,`<button class="btn sm" data-edit="cattle" data-id="${x.c.id}">直す</button>`]),FARM?`${esc(FARM)}で飼っている育成・肥育牛はいません`:'この時点で飼っている育成・肥育牛はいません')})()}</section>
