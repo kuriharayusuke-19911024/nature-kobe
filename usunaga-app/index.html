@@ -743,7 +743,7 @@ const aliveOn=(c,d)=>c.introDate&&c.introDate<=d&&!(exitOf(c)&&exitOf(c)<=d);
 function daysIn(c,from,to){if(!c.introDate)return 0;const s=c.introDate>from?c.introDate:from;const ex=exitOf(c);let e=to;if(ex&&ex<=to)e=addDays(ex,-1);return e<s?0:dayDiff(s,e)+1}
 const ownOK=(r,o)=>!o||r.owner===o;
 let FARM='',SHIPR='fy';
-const tagKey=t=>String(t||'').replace(/\D/g,'').padStart(10,'0');
+const tagKey=t=>String(t||'').replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/\D/g,'').padStart(10,'0');
 const findCattle=t=>{const k=tagKey(t);return k==='0000000000'?null:S.cattle.find(c=>tagKey(c.earTag)===k)||null};
 async function shipLink(rec){const c=findCattle(rec.earTag);
   if(!c){toast('保存しました（在庫に同じ個体識別番号の牛はいません）');return}
@@ -877,6 +877,8 @@ V.asset=()=>{
       return (st.length||br.length||(f&&f.hd))?[esc(b),(st.length+br.length)+'頭',st.length+'頭',br.length+'頭',yen(sum(st.map(x=>x.val))),f&&f.vPer!=null?f0(f.vPer)+'円':'—',f&&f.fPer!=null?f0(f.fPer)+'円':'—']:null}).filter(Boolean),'牛舎ごとの在庫はまだありません')}
     <p class="sub" style="margin:0">1日の変動費・固定費は、請求書画面に入れた経費を牛舎ごとに集計し、その牛舎の「頭数×日数」で割った値です（年度累計）。「在庫牛をCSVで出す」で出したファイルをExcelで編集し、「CSV・Excelから取り込む」で戻せます。</p></section>
   <section class="sec"><div class="sec-h"><h2>牛舎別 1頭1日あたりのコスト</h2><span class="sub">請求書 ÷（使用頭数×対象日数）</span></div>
+    ${(()=>{const L=cfg().farms.map(b=>[b,A.mo.bc[b],A.fy.bc[b]]).filter(([b,m,f])=>f&&!f.hd&&f.total>0);
+      return L.length?`<p class="sub" style="margin:0;color:var(--bad,#b00)">牛が1頭も登録されていない牛舎の経費は、1頭あたりのコストに入っていません：${L.map(([b,m,f])=>`${esc(b)} 年度累計 ${yen(f.total)}`).join('、')}。その牛舎の牛を「牛の在庫・会計」に登録すると入ります。</p>`:''})()}
     ${barnTable(A.mo.bc,'今月')}
     ${barnTable(A.fy.bc,'年度累計（資産価値に使用）')}
     <p class="sub" style="margin:0">直接変動費＝飼料費（前月末と当月末の飼料在庫を入れた月は、在庫の増減を反映した実際に使った額）／間接変動費＝獣医費・診療費・薬剤費・水道費・光熱費・消耗品費・燃料費／固定費＝それ以外。変動費＝直接＋間接、飼育管理費＝変動費＋固定費。牛舎を決めにくい請求書は宛名で牛舎を決め（「目標・設定」で設定）、決まっていない宛名は頭数×日数の割合で各牛舎に分けます。${A.setD!=null?`<b>いまは「目標・設定」で決めた ${f0(A.setD)}円 を資産価値に使っています。</b>`:''}</p></section>
