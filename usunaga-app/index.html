@@ -99,6 +99,10 @@ td.wrap{white-space:normal;min-width:140px}
 .fld label{font-size:12px;color:var(--muted);font-weight:700}
 .fld input,.fld select,.fld textarea{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface);width:100%}
 .fld.full{grid-column:1/-1}
+.sheet.wide{max-width:1000px}
+.cowtbl{width:100%;border-collapse:collapse;font-size:13px}.cowtbl th,.cowtbl td{border-bottom:1px solid var(--line);padding:4px;text-align:left;vertical-align:top}
+.cowtbl input,.cowtbl select{border:1px solid var(--line);border-radius:6px;padding:5px 6px;width:100%;min-width:70px;background:var(--surface)}
+.picklist button{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:6px 10px;margin-top:4px;cursor:pointer}
 .sheet-f{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom,0px));background:var(--surface);padding-block:10px}
 .sheet-f .dl{margin-right:auto}
 .cert{border:2px solid var(--ink);padding:18px;border-radius:4px;display:flex;flex-direction:column;gap:10px;background:var(--surface)}
@@ -128,6 +132,7 @@ td.wrap{white-space:normal;min-width:140px}
     <button data-tab="breed">繁殖・分娩</button>
     <button data-tab="semen">精液</button>
     <button data-tab="grow">育成</button>
+    <button data-tab="ship">出荷記録</button>
     <button data-tab="carcass">枝肉・収入</button>
     <button data-tab="asset">牛の在庫・会計</button>
     <button data-tab="stock">在庫・発注</button>
@@ -259,7 +264,7 @@ const yen=v=>v==null?'—':'¥'+Math.round(v).toLocaleString('ja-JP');
 const GEST=285; // 黒毛和種の妊娠期間（日）
 
 /* ---------- state ---------- */
-const COLS=['ai','opu','semen','calving','cattle','carcass','items','orders','invoices','reports','income','feedstock','requests'];
+const COLS=['ai','opu','semen','calving','cattle','carcass','items','orders','invoices','reports','income','feedstock','requests','shipments'];
 const S={settings:null}; COLS.forEach(c=>S[c]=[]);
 let db=null, sample=null, downloads=null, loaded=false, dbState='wait';
 let tab='report';
@@ -292,7 +297,7 @@ function table(heads,rows,emptyMsg){
   if(!rows.length) return `<div class="empty">${esc(emptyMsg||'まだ記録がありません')}</div>`;
   return `<div class="tbl"><table><thead><tr>${heads.map(h=>`<th class="${h.n?'n':''}">${esc(h.t||h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${heads[i]&&heads[i].n?'n':''}${heads[i]&&heads[i].w?' wrap':''}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
 function openModal(html){$('#sheet').innerHTML=html;$('#modal').hidden=false;const f=$('#sheet').querySelector('input,select,textarea,button');f&&f.focus()}
-function closeModal(){$('#modal').hidden=true;$('#sheet').innerHTML=''}
+function closeModal(){$('#modal').hidden=true;$('#sheet').innerHTML='';$('#sheet').classList.remove('wide')}
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)closeModal()});
 
@@ -323,7 +328,7 @@ const FORMS={
     {k:'bull',l:'種雄牛名',req:1},{k:'lot',l:'精液番号・ロット',req:1},{k:'received',l:'受入本数（累計）',t:'number',req:1},
     {k:'minStock',l:'この本数を切ったら発注',t:'number',def:cfg().targets.semenMin},{k:'price',l:'1本の単価（円）',t:'number'},{k:'supplier',l:'仕入先'}]},
   calving:{title:'分娩の記録',fields:()=>[
-    {k:'date',l:'分娩日',t:'date',req:1,def:TODAY},{k:'damId',l:'母牛の番号',req:1},{k:'calfId',l:'子牛の番号'},
+    {k:'date',l:'分娩日',t:'date',req:1,def:TODAY},{k:'damId',l:'母牛の番号（分かれば。空だと分娩率の計算に入りません）'},{k:'calfId',l:'子牛の番号'},
     {k:'sex',l:'性別',t:'select',opts:['雌','雄']},{k:'weight',l:'生時体重（kg）',t:'number',step:'0.1'},
     {k:'status',l:'状態',t:'select',opts:['正常','難産','死産'],def:'正常'},{k:'note',l:'備考',full:1}]},
   cattle:{title:'育成牛の記録',fields:()=>[
@@ -568,7 +573,7 @@ V.breed=()=>{
     ${table(['採卵日','供卵牛',{t:'採卵',n:1},{t:'培養',n:1},{t:'生産',n:1},{t:'新鮮移植',n:1},{t:'凍結',n:1},''],opus.map(r=>[jpD(r.date),esc(r.donorId),f0(r.collected),f0(r.cultured),f0(r.produced),f0(r.freshET),f0(r.frozen),`<button class="btn sm" data-edit="opu" data-id="${r.id}">直す</button>`]),'この月の記録はありません')}</section>
   <section class="sec"><div class="sec-h"><h2>${jpM(M)}の分娩</h2>${sample?'<button class="btn ai" id="paperCalf">紙の記録を写真で読む</button>':''}<button class="btn pri" data-add="calving">＋ 記録する</button></div>
     <div class="grid">${stat('分娩',c.mo,'頭',`うち生存 ${c.live}頭`)}${stat('雌 / 雄',`${c.female} / ${c.male}`,'頭')}${stat('平均生時体重',f1(c.avgW),'kg')}${stat('分娩率（年度）',f1(c.rate),'%',`予定${c.dueN}頭中 ${c.doneN}頭`)}</div>
-    ${table(['分娩日','母牛','子牛','性別',{t:'生時体重',n:1},'状態',''],calv.map(r=>[jpD(r.date),esc(r.damId),esc(r.calfId||'—'),esc(r.sex||'—'),r.weight==null?'—':f1(r.weight)+'kg',r.status==='正常'?pill('good','正常'):pill(r.status==='死産'?'bad':'warn',r.status||'—'),`<button class="btn sm" data-edit="calving" data-id="${r.id}">直す</button>`]),'この月の記録はありません')}</section>`};
+    ${table(['分娩日','母牛','子牛','性別',{t:'生時体重',n:1},'状態',''],calv.map(r=>[jpD(r.date),esc(r.damId||'—'),esc(r.calfId||'—'),esc(r.sex||'—'),r.weight==null?'—':f1(r.weight)+'kg',r.status==='正常'?pill('good','正常'):pill(r.status==='死産'?'bad':'warn',r.status||'—'),`<button class="btn sm" data-edit="calving" data-id="${r.id}">直す</button>`]),'この月の記録はありません')}</section>`};
 V.breed.bind=()=>{
   document.querySelectorAll('[data-calve]').forEach(b=>b.onclick=()=>openForm('calving',{damId:b.dataset.calve},{head:`<p class="sub" style="margin:0">分娩予定 ${jpD(b.dataset.due)} の母牛です</p>`}));
   const pb=$('#paperCalf');if(pb) pb.onclick=()=>photoRead('calving');};
@@ -722,7 +727,7 @@ async function photoRead(kind){
           <td><select id="r${i}_status">${['正常','難産','死産'].map(s=>`<option${(r.status||'正常')===s?' selected':''}>${s}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>`;
         const f=$('#sheet .sheet-f');const sb=document.createElement('button');sb.className='btn pri';sb.textContent=`${rows.length}頭分を保存`;f.append(sb);
         sb.onclick=async()=>{sb.disabled=true;let n=0;for(let i=0;i<rows.length;i++){const g=k=>document.getElementById(`r${i}_${k}`).value.trim();
-          if(!g('damId')||!g('date'))continue;if(await save('calving',null,{date:g('date'),damId:g('damId'),calfId:g('calfId'),sex:g('sex'),weight:num(g('weight')),status:g('status'),note:rows[i].note||'',source:'紙から読取'}))n++}
+          if(!g('date'))continue;if(await save('calving',null,{date:g('date'),damId:g('damId'),calfId:g('calfId'),sex:g('sex'),weight:num(g('weight')),status:g('status'),note:rows[i].note||'',source:'紙から読取'}))n++}
           closeModal();toast(`${n}頭分の分娩を保存しました`)};
       }
     }catch(err){
@@ -1092,6 +1097,113 @@ function bindCommon(){
   document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>openForm(b.dataset.add));
   document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const r=S[b.dataset.edit].find(x=>x.id===b.dataset.id);if(r)openForm(b.dataset.edit,r)});
 }
+/* ---------- 出荷・モニタリング記録／出荷記録（出荷1件ごと＋牛1頭ごと） ---------- */
+const SHIP_CHECKS=[['drug','抗生剤の残留の確認（休薬期間）'],['needle','注射針の残留・残留疑いの有無'],['health','牛の健康状態'],['vehicle','輸送車両の消毒・清掃']];
+const CHECK_ST=['','問題なし','問題あり'];
+const BREEDS=['黒毛和種','交雑種','ホルスタイン種','褐毛和種','日本短角種'];
+const shipSex=s=>s==='メス'?'雌':s==='オス'?'雄':(s||'');
+let SF=null;
+const shipChecksDone=r=>SHIP_CHECKS.filter(([k])=>(r.checks||{})[k]&&r.checks[k].st==='問題なし').length;
+const shipHasIssue=r=>SHIP_CHECKS.some(([k])=>(r.checks||{})[k]&&r.checks[k].st==='問題あり')||(r.cows||[]).some(c=>c.health==='不良');
+V.ship=()=>{
+  const list=S.shipments.filter(r=>ym(r.date)===M).sort((a,b)=>String(b.date+(b.time||'')).localeCompare(String(a.date+(a.time||''))));
+  return `<h1 class="pg">出荷記録</h1>
+  <section class="sec"><div class="sec-h"><h2>${jpM(M)}の出荷</h2><span class="sub">出荷・モニタリング記録（出荷1件ごと）と出荷記録（牛1頭ごと）をまとめて入れます</span><button class="btn pri" id="shipAdd">＋ 出荷を記録</button></div>
+    ${table(['出荷日時','出荷先','畜房',{t:'頭数',n:1},'輸送担当','確認項目','確認者',''],list.map(r=>{const n=shipChecksDone(r);
+      return [jpD(r.date)+(r.time?' '+esc(r.time):''),esc(r.dest||'—'),esc(r.pen||'—'),(r.cows&&r.cows.length?r.cows.length:(r.headCount||0))+'頭',esc(r.transporter||'—'),
+        shipHasIssue(r)?pill('bad','問題あり'):n===SHIP_CHECKS.length?pill('good','すべて確認'):pill('warn',`${n}/${SHIP_CHECKS.length} 確認`),esc(r.confirmer||'—'),
+        `<button class="btn sm" data-shipedit="${r.id}">直す</button> <button class="btn sm" data-shipprint="${r.id}">印刷</button>`]}),'この月の出荷記録はまだありません')}
+    <p class="sub" style="margin:0">「＋ 出荷を記録」で、出荷日・出荷先・輸送担当などの共通の項目を1回入れると、出荷・モニタリング記録と出荷記録の両方に入ります。牛は登録済みの一覧から選ぶと、個体識別番号・畜舎・性別が自動で入ります。「印刷」で2つの記録を紙に出せます。</p></section>`};
+V.ship.bind=()=>{
+  $('#shipAdd').onclick=()=>shipForm(null);
+  document.querySelectorAll('[data-shipedit]').forEach(b=>b.onclick=()=>shipForm(b.dataset.shipedit));
+  document.querySelectorAll('[data-shipprint]').forEach(b=>b.onclick=()=>{const r=S.shipments.find(x=>x.id===b.dataset.shipprint);if(r)shipPrint(r)});
+};
+function shipForm(id){
+  const cur=id?S.shipments.find(x=>x.id===id):null;
+  SF=cur?JSON.parse(JSON.stringify(cur)):{date:TODAY,time:'',dest:'',pen:'',transporter:'',headCount:null,checks:{},confirmDate:TODAY,confirmer:'',checker:'',memo:'',cows:[]};
+  SF.checks=SF.checks||{};SF.cows=SF.cows||[];SF._q='';SF._mark=false;
+  drawShip();
+}
+function shipCollect(){
+  if(!SF||!$('#sf_date'))return;
+  const v=id=>{const e=document.getElementById(id);return e?e.value.trim():''};
+  ['date','time','dest','pen','transporter','confirmDate','confirmer','checker','memo'].forEach(k=>SF[k]=v('sf_'+k));
+  SF.headCount=num(v('sf_headCount'));
+  SHIP_CHECKS.forEach(([k])=>{SF.checks[k]={st:v('sc_'+k+'_st'),by:v('sc_'+k+'_by'),note:v('sc_'+k+'_note')}});
+  SF.cows.forEach((c,i)=>['barn','pen','earTag','breed','sex','health','healthNote','transporter','note'].forEach(f=>{const e=document.getElementById(`cw_${i}_${f}`);if(e)c[f]=e.value.trim()}));
+  const mk=$('#sf_mark');SF._mark=mk?mk.checked:false;
+}
+function drawShip(){
+  const inp=(k,l,type,extra)=>`<div class="fld"><label for="sf_${k}">${l}</label><input id="sf_${k}" type="${type||'text'}" value="${esc(SF[k]??'')}" ${extra||''}></div>`;
+  const opt=(arr,v)=>arr.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('');
+  const q=SF._q||'';
+  const pick=q?S.cattle.filter(c=>(String(c.earTag).includes(q)||String(c.tagNo||'').includes(q))&&!SF.cows.some(x=>x.cattleId===c.id)).sort((a,b)=>(a.status==='飼養中'?0:1)-(b.status==='飼養中'?0:1)).slice(0,12):[];
+  openModal(`<h2>${SF.id?'出荷記録を直す':'出荷を記録'}</h2>
+  <h3 style="margin:4px 0 0;font-size:14px">共通の項目（両方の記録に入ります）</h3>
+  <div class="form">${inp('date','出荷日 *','date')}${inp('time','出荷時刻','time')}${inp('dest','出荷先 *')}${inp('pen','出荷畜房')}${inp('transporter','輸送担当・輸送業者')}
+    ${inp('headCount','出荷頭数（牛を選ぶと自動）','number',SF.cows.length?`placeholder="${SF.cows.length}" disabled`:'inputmode="numeric"')}</div>
+  <h3 style="margin:8px 0 0;font-size:14px">出荷・モニタリング記録（出荷前の確認）</h3>
+  <div style="overflow:auto"><table class="cowtbl"><tr><th>確認すること</th><th>結果</th><th>実施担当者</th><th>メモ（問題ありの時は内容）</th></tr>
+    ${SHIP_CHECKS.map(([k,l])=>{const c=SF.checks[k]||{};return `<tr><td>${l}</td><td><select id="sc_${k}_st">${opt(CHECK_ST,c.st||'')}</select></td><td><input id="sc_${k}_by" value="${esc(c.by||'')}"></td><td><input id="sc_${k}_note" value="${esc(c.note||'')}"></td></tr>`}).join('')}</table></div>
+  <div class="form">${inp('confirmDate','確認日','date')}${inp('confirmer','確認者')}</div>
+  <h3 style="margin:8px 0 0;font-size:14px">出荷記録（牛1頭ごと）</h3>
+  <div class="fld"><label for="sf_q">牛を選ぶ（個体識別番号か耳標番号の一部）</label><input id="sf_q" value="${esc(q)}" placeholder="例：1234" inputmode="numeric"></div>
+  <div class="picklist">${pick.map(c=>`<button type="button" data-pk="${c.id}">${esc(c.earTag)}${c.tagNo?'（耳標 '+esc(c.tagNo)+'）':''}・${esc(c.farm||'—')}・${esc(c.sex||'—')}・${esc(c.status||'飼養中')}</button>`).join('')}${q&&!pick.length?'<p class="sub">見つかりません</p>':''}</div>
+  <div class="row"><button class="btn sm" type="button" id="sfManual">一覧にない牛を手で追加</button></div>
+  ${SF.cows.length?`<div style="overflow:auto"><table class="cowtbl"><tr><th>畜舎</th><th>畜房</th><th>個体識別番号</th><th>品種</th><th>性別</th><th>健康状態</th><th>不良の内容</th><th>輸送業者</th><th>備考</th><th></th></tr>
+    ${SF.cows.map((c,i)=>`<tr><td><input id="cw_${i}_barn" value="${esc(c.barn||'')}"></td><td><input id="cw_${i}_pen" value="${esc(c.pen||'')}"></td>
+      <td><input id="cw_${i}_earTag" value="${esc(c.earTag||'')}" ${c.cattleId?'readonly':''}></td>
+      <td><input id="cw_${i}_breed" list="breedList" value="${esc(c.breed||'')}"></td>
+      <td><select id="cw_${i}_sex">${opt(['','雌','雄','去勢'],c.sex||'')}</select></td>
+      <td><select id="cw_${i}_health">${opt(['良','不良'],c.health||'良')}</select></td>
+      <td><input id="cw_${i}_healthNote" value="${esc(c.healthNote||'')}" placeholder="不良の時"></td>
+      <td><input id="cw_${i}_transporter" value="${esc(c.transporter||'')}" placeholder="${esc(SF.transporter||'共通と同じ')}"></td>
+      <td><input id="cw_${i}_note" value="${esc(c.note||'')}"></td><td><button class="btn sm" type="button" data-cwdel="${i}">外す</button></td></tr>`).join('')}</table></div>`:'<p class="sub" style="margin:0">まだ牛が選ばれていません。</p>'}
+  <datalist id="breedList">${BREEDS.map(b=>`<option value="${b}">`).join('')}</datalist>
+  <div class="form">${inp('checker','出荷記録の確認者')}<div class="fld full"><label for="sf_memo">メモ</label><input id="sf_memo" value="${esc(SF.memo||'')}"></div></div>
+  ${SF.cows.some(c=>c.cattleId)?`<label class="row" style="gap:6px;font-size:13px"><input type="checkbox" id="sf_mark" ${SF._mark?'checked':''}>選んだ牛のうち「飼養中」の牛を「出荷」にして、出荷日を入れる</label>`:''}
+  <div class="sheet-f">${SF.id?'<button class="btn dl" id="sfDel">削除</button>':''}<button class="btn" id="sfC">やめる</button><button class="btn pri" id="sfS">保存</button></div>`);
+  $('#sheet').classList.add('wide');
+  const qi=$('#sf_q');let qt=null;qi.oninput=()=>{clearTimeout(qt);qt=setTimeout(()=>{shipCollect();SF._q=qi.value.trim();drawShip();const n=$('#sf_q');n.focus();n.setSelectionRange(n.value.length,n.value.length)},250)};
+  document.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{shipCollect();const c=S.cattle.find(x=>x.id===b.dataset.pk);if(!c)return;
+    SF.cows.push({cattleId:c.id,earTag:c.earTag||'',barn:c.farm||'',pen:SF.pen||'',breed:c.breed||'',sex:shipSex(c.sex),health:'良',healthNote:'',transporter:'',note:''});SF._q='';drawShip()});
+  $('#sfManual').onclick=()=>{shipCollect();SF.cows.push({cattleId:'',earTag:'',barn:'',pen:SF.pen||'',breed:'',sex:'',health:'良',healthNote:'',transporter:'',note:''});drawShip()};
+  document.querySelectorAll('[data-cwdel]').forEach(b=>b.onclick=()=>{shipCollect();SF.cows.splice(Number(b.dataset.cwdel),1);drawShip()});
+  $('#sfC').onclick=()=>{SF=null;closeModal()};
+  if($('#sfDel'))$('#sfDel').onclick=async()=>{if(!confirm('この出荷記録を削除しますか？（牛の登録はそのままです）'))return;if(await del('shipments',SF.id)){SF=null;closeModal();toast('削除しました')}};
+  $('#sfS').onclick=async()=>{shipCollect();
+    if(!SF.date||!SF.dest){toast('出荷日と出荷先を入れてください');return}
+    const bad=SF.cows.find(c=>!c.earTag);if(bad){toast('個体識別番号が空の牛があります');return}
+    const ng=SF.cows.find(c=>c.health==='不良'&&!c.healthNote);if(ng){toast('健康状態が「不良」の牛は、内容を入れてください');return}
+    const {id,_q,_mark,...data}=SF;data.headCount=SF.cows.length||SF.headCount||null;
+    if(!(await save('shipments',id||null,data)))return;
+    let n=0;if(_mark){for(const c of SF.cows){const cat=c.cattleId&&S.cattle.find(x=>x.id===c.cattleId);if(cat&&(cat.status||'飼養中')==='飼養中'){const {id:cid,...rest}=cat;if(await save('cattle',cid,{...rest,status:'出荷',shipDate:SF.date}))n++}}}
+    SF=null;closeModal();toast(n?`保存しました（${n}頭を出荷にしました）`:'保存しました')};
+}
+function shipPrint(r){
+  const C=r.checks||{},cows=r.cows||[];
+  const td=v=>`<td>${esc(v==null||v===''?'':v)}</td>`;
+  const html=`<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>出荷記録 ${esc(r.date)}</title><style>
+  body{font-family:"Hiragino Sans","Noto Sans JP",sans-serif;font-size:11pt;margin:14mm}h1{font-size:15pt;margin:0 0 6px}h2{font-size:12.5pt;margin:16px 0 6px}
+  table{border-collapse:collapse;width:100%}th,td{border:1px solid #444;padding:4px 6px;text-align:left;vertical-align:top}th{background:#eee;white-space:nowrap}.pb{page-break-before:always}
+  @page{size:A4 landscape;margin:10mm}</style></head><body>
+  <h1>出荷・モニタリング記録</h1><p>${esc(cfg().office||'')}</p>
+  <table><tr><th>出荷日</th>${td(r.date+(r.time?' '+r.time:''))}<th>出荷畜房</th>${td(r.pen)}<th>出荷頭数</th>${td((cows.length||r.headCount||'')+'頭')}</tr>
+  <tr><th>出荷先</th>${td(r.dest)}<th>輸送担当</th><td colspan="3">${esc(r.transporter||'')}</td></tr></table>
+  <h2>出荷前の確認</h2><table><tr><th>確認すること</th><th>結果</th><th>実施担当者</th><th>メモ</th></tr>
+  ${SHIP_CHECKS.map(([k,l])=>{const c=C[k]||{};return `<tr><td>${l}</td>${td(c.st)}${td(c.by)}${td(c.note)}</tr>`}).join('')}</table>
+  <table style="margin-top:8px"><tr><th>確認日</th>${td(r.confirmDate)}<th>確認者</th>${td(r.confirmer)}</tr></table>
+  <h1 class="pb">出荷記録</h1>
+  <table><tr><th>出荷日時</th>${td(r.date+(r.time?' '+r.time:''))}<th>出荷先</th>${td(r.dest)}<th>確認者</th>${td(r.checker)}</tr></table>
+  <table style="margin-top:8px"><tr><th>No.</th><th>畜舎</th><th>畜房</th><th>個体識別番号</th><th>品種</th><th>性別</th><th>健康状態</th><th>輸送業者</th><th>備考</th></tr>
+  ${cows.map((c,i)=>`<tr><td>${i+1}</td>${td(c.barn)}${td(c.pen)}${td(c.earTag)}${td(c.breed)}${td(c.sex)}${td(c.health==='不良'?'不良（'+(c.healthNote||'')+'）':c.health)}${td(c.transporter||r.transporter)}${td(c.note)}</tr>`).join('')||'<tr><td colspan="9">（牛の記録なし）</td></tr>'}</table>
+  ${r.memo?`<p>メモ：${esc(r.memo)}</p>`:''}</body></html>`;
+  const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
+  f.contentDocument.open();f.contentDocument.write(html);f.contentDocument.close();
+  setTimeout(()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){toast('印刷できませんでした')}setTimeout(()=>f.remove(),60000)},300);
+}
+
 /* ---------- 改善リクエスト（Claudeが1日3回読んで、画面の小さな変更は直す） ---------- */
 const REQ_ST={'未対応':'none','対応中':'warn','確認待ち':'warn','対応済み':'good','対応しない':'none','取り下げ':'none'};
 const TAB_NAMES=[...document.querySelectorAll('#tabs button')].map(b=>b.textContent.trim()).filter(t=>!/改善/.test(t));
