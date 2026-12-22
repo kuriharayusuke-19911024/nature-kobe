@@ -1692,7 +1692,8 @@ const Customer = {
       if (isKai(r.event)) { const f = this.C.info;
         if (!((+f.alc || 0) + (+f.noalc || 0)) && +f.people > 0) { f.alc = +f.people; f.noalc = 0; }
         f.people = Math.max(0, +f.alc || 0) + Math.max(0, +f.noalc || 0); }
-      Object.keys(this.C.cart).forEach(pid => { const pr = r.products.find(x => x.id === pid); if (!pr) { delete this.C.cart[pid]; return; } this.C.cart[pid].forEach(l => { if (!gOk(pr, +l.g)) l.g = gOpts(pr).find(g => g >= +l.g) || gOpts(pr).slice(-1)[0]; }); });
+      Object.keys(this.C.cart).forEach(pid => { const pr = r.products.find(x => x.id === pid); if (!pr || pr.soldout) { delete this.C.cart[pid]; return; } this.C.cart[pid].forEach(l => { if (!gOk(pr, +l.g)) l.g = gOpts(pr).find(g => g >= +l.g) || gOpts(pr).slice(-1)[0]; }); });
+      this.save();   /* 売り切れなどで外したぶんを下書きにも残さない（2026-12-22） */
       this.render();
     } catch (e) {
       $('#app').innerHTML = `<div class="brand"><div class="logo">NATURE <span>KOBE</span></div></div><div class="wrap"><div class="errbox">${h(e.message)}</div></div>`;
@@ -1859,6 +1860,7 @@ const Customer = {
   },
   add(pid) {
     const C = this.C, p = C.products.find(x => x.id === pid), st = setOf(p);
+    if (p && p.soldout) { toast('この部位は売り切れです', true); return; }
     if (st) { C.cart[pid] = [{ g: st.g, count: 1 }]; this.rerenderProd(pid); return; } // セットは量が決まっている
     (C.cart[pid] = C.cart[pid] || []).push({ g: isBtobEvent(C.eid) ? 1000 : isCut(p) ? 600 : 300, count: 1 }); this.rerenderProd(pid);
   },
@@ -2979,13 +2981,15 @@ const Admin = {
     const P = this._P;
     const sf = (k, label, ph, ta) => `<label class="f">${label}</label>${ta ? `<textarea class="in" oninput="Admin.A.settings['${k}']=this.value" placeholder="${h(ph || '')}">${h(S[k] || '')}</textarea>` : `<input class="in" value="${h(S[k] || '')}" placeholder="${h(ph || '')}" oninput="Admin.A.settings['${k}']=this.value">`}`;
     return `<div class="card"><h3>商品と価格（税抜・1kgあたり）</h3><p class="sm mut">変更はこれからの注文に反映されます（すでに入った注文の金額は変わりません）。</p>
-      <div style="overflow-x:auto"><table class="ptable" style="width:100%;min-width:560px"><tr class="xs mut"><td>区分</td><td>商品名</td><td>単価/kg</td><td>仕入れ価格/kg（2回目以降）</td><td>価格変動〜</td><td>販売中</td><td></td></tr>
+      <div style="overflow-x:auto"><table class="ptable" style="width:100%;min-width:560px"><tr class="xs mut"><td>区分</td><td>商品名</td><td>単価/kg</td><td>仕入れ価格/kg（2回目以降）</td><td>価格変動〜</td><td>売り切れ</td><td>販売中</td><td></td></tr>
       ${P.map((p, i) => `<tr><td style="width:110px"><input value="${h(p.cat)}" oninput="Admin._P[${i}].cat=this.value"></td><td><input value="${h(p.name)}" oninput="Admin._P[${i}].name=this.value"></td><td style="width:110px"><input type="number" value="${h(p.price)}" oninput="Admin._P[${i}].price=+this.value"></td>
         <td style="width:120px;white-space:nowrap" class="num">${COST_PER_KG[(p.cat || '') + ' ' + (p.name || '')] != null ? yen(COST_PER_KG[(p.cat || '') + ' ' + (p.name || '')]) : '—'}</td>
-        <td style="width:80px;text-align:center"><input type="checkbox" style="width:20px;height:20px;min-height:0" ${p.variable ? 'checked' : ''} onchange="Admin._P[${i}].variable=this.checked"></td><td style="width:70px;text-align:center"><input type="checkbox" style="width:20px;height:20px;min-height:0" ${p.active !== false ? 'checked' : ''} onchange="Admin._P[${i}].active=this.checked"></td>
+        <td style="width:80px;text-align:center"><input type="checkbox" style="width:20px;height:20px;min-height:0" ${p.variable ? 'checked' : ''} onchange="Admin._P[${i}].variable=this.checked"></td>
+        <td style="width:80px;text-align:center"><input type="checkbox" style="width:20px;height:20px;min-height:0" ${p.soldout ? 'checked' : ''} onchange="Admin._P[${i}].soldout=this.checked"></td><td style="width:70px;text-align:center"><input type="checkbox" style="width:20px;height:20px;min-height:0" ${p.active !== false ? 'checked' : ''} onchange="Admin._P[${i}].active=this.checked"></td>
         <td style="width:96px;white-space:nowrap"><button class="x" onclick="Admin.mvP(${i},-1)">↑</button><button class="x" onclick="Admin.mvP(${i},1)">↓</button></td></tr>`).join('')}</table></div>
-      <div class="row wrapf" style="margin-top:8px"><button class="btn sm" onclick="Admin._P.push({id:'',cat:'その他',name:'',price:0,variable:false,active:true});Admin.render()">＋ 商品を追加</button><span class="grow"></span><button class="btn pri" onclick="Admin.saveProducts()">商品を保存</button></div>
-      <p class="hint">販売をやめる商品は「販売中」のチェックを外してください（過去の注文のために残ります）。</p></div>
+      <div class="row wrapf" style="margin-top:8px"><button class="btn sm" onclick="Admin._P.push({id:'',cat:'その他',name:'',price:0,variable:false,soldout:false,active:true});Admin.render()">＋ 商品を追加</button><span class="grow"></span><button class="btn pri" onclick="Admin.saveProducts()">商品を保存</button></div>
+      <p class="hint">部位が切れたら「売り切れ」にチェックを入れてください。注文画面には残りますが「売り切れ」と出て選べなくなります。入荷したらチェックを外せば、すぐに売れるようになります。<br>
+      販売そのものをやめる商品は「販売中」のチェックを外してください（過去の注文のために残ります）。</p></div>
       <div class="card"><h3>販売者・お支払い・メール</h3>
       <div class="g2"><div>${sf('taxRate', 'お肉の消費税率（%）')}</div><div>${sf('shipTaxRate', '送料の消費税率（%）')}</div></div><div class="g2"><div>${sf('shippingFee', '送料（税抜・1注文あたり、無料は0）')}</div><div></div></div><div style="margin-top:8px">${sf('bankInfo', '振込先（ネット販売の振込案内・督促メールに使用。改行可）', '例）○○銀行 ○○支店 普通 1234567 ナチュール神戸', true)}</div>
       ${sf('sellerName', '販売者名（領収書・メールに表示）')}${sf('sellerAddress', '販売者の住所（領収書に表示）')}
