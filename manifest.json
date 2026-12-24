@@ -1,0 +1,13 @@
+{
+  "name": "NATURE KOBE 肉注文",
+  "short_name": "肉注文",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#9E2A2B",
+  "background_color": "#9E2A2B",
+  "icons": [
+    { "src": "icon-192.png?v=20261224", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png?v=20261224", "sizes": "512x512", "type": "image/png" }
+  ]
+}
