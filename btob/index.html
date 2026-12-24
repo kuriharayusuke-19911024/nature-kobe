@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>BtoB 価格｜NATURE KOBE</title>
+<!-- ホーム画面用の専用アイコン（紺・価格表）。このページのURLは /nature-kobe/btob/ のまま変わらない -->
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=20261224">
+<link rel="icon" href="favicon.ico?v=20261224" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon.png?v=20261224">
+<link rel="manifest" href="manifest.json?v=20261224">
+<meta name="apple-mobile-web-app-title" content="価格表">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1E3A6E">
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #f5f3ee; }
+  /* 中身は同じサイトの index.html の #btob 画面。URLは変えずに表示するため iframe で重ねる */
+  #btobFrame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #f5f3ee; }
+  noscript p { padding: 16px; font-family: sans-serif; }
+</style>
+</head>
+<body>
+<iframe id="btobFrame" title="BtoB 価格" src="../#btob" allow="clipboard-read; clipboard-write"></iframe>
+<noscript><p><a href="../#btob">BtoB 価格の画面を開く</a></p></noscript>
+<script>
+/* 万一 iframe の中で画面が #btob 以外（入口ページなど）へ移ったら、BtoB 画面へ戻す。
+   外側のURL（/nature-kobe/btob/）は変えない。 */
+(function () {
+  var f = document.getElementById('btobFrame');
+  function keepBtob() {
+    try {
+      var w = f.contentWindow, loc = w.location;
+      if (loc.hash.slice(1).indexOf('btob') === 0) return;
+      if (new URLSearchParams(loc.search).get('e')) return; /* お客様画面などは触らない */
+      loc.replace('../#btob');
+    } catch (e) { /* 別サイトへ移った場合は何もしない */ }
+  }
+  f.addEventListener('load', function () {
+    keepBtob();
+    try { f.contentWindow.addEventListener('hashchange', keepBtob); } catch (e) {}
+  });
+})();
+</script>
+</body>
+</html>
