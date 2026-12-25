@@ -376,7 +376,52 @@ const h = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp
 /* onclick などの中にJSの文字列として値を埋めるときに使う（商品IDに部位名が入るため） */
 const js = v => h(JSON.stringify(String(v == null ? '' : v)));
 const yen = n => '¥' + Math.round(+n || 0).toLocaleString('ja-JP');
-const gl = g => { g = +g || 0; return g >= 1000 ? (+(g / 1000).toFixed(2)) + 'kg' : g + 'g'; };
+/* 実重量（加工後）は内部を整数グラムで持つ（1.32+1.37 の小数誤差を出さない）。GAS（コード.gs）と同じ計算 2026-12-25 */
+const kgToG = kg => { const n = Number(String(kg == null ? '' : kg).trim()); return isFinite(n) && n > 0 ? Math.round(n * 1000) : 0; };
+const gToKgStr = g => (Math.round(+g || 0) / 1000).toFixed(3).replace(/\.?0+$/, '');
+const gl = g => { g = +g || 0; return g >= 1000 ? gToKgStr(g) + 'kg' : Math.round(g) + 'g'; };
+/* 1個ずつの実重量（整数gの配列）。正の数だけ残す */
+const normActualPieces = aGs => (Array.isArray(aGs) ? aGs : []).map(x => Math.round(+x || 0)).filter(x => x > 0);
+/* この明細の実重量の合計（g）。小分けがあればその合計、なければ従来の aG、どちらもなければ 0 */
+const actualGramsOf = it => { const p = normActualPieces(it && it.aGs); if (p.length) return p.reduce((a, x) => a + x, 0); return it && +it.aG > 0 ? Math.round(+it.aG) : 0; };
+const itemGramsOf = it => actualGramsOf(it) || ((+(it && it.g) || 0) * (+(it && it.count) || 0));
+const itemLineAmt = (unit, it) => Math.round((+unit || 0) * itemGramsOf(it) / 1000);
+/* 実重量の内訳（例：1.32kg + 1.37kg = 計 2.69kg）。実重量がなければ注文時の「1kg×2」 */
+const formatActualDetail = it => {
+  const p = normActualPieces(it && it.aGs);
+  if (p.length >= 2) return p.map(x => gToKgStr(x) + 'kg').join(' + ') + ' = 計 ' + gToKgStr(p.reduce((a, x) => a + x, 0)) + 'kg';
+  if (p.length === 1) return gToKgStr(p[0]) + 'kg';
+  if (it && +it.aG > 0) return gToKgStr(it.aG) + 'kg';
+  return gl(it && it.g) + '×' + (it && it.count);
+};
+/* 1個ずつの実重量（kg）の入力欄。精肉店画面と管理画面で共通。kind='shop'|'admin'、key=呼び戻し先の番号 */
+const Pcs = {
+  row(n, val, ph) {
+    return `<div class="pcr" style="display:flex;align-items:center;gap:4px;margin-top:3px"><span class="xs mut pcl" style="min-width:3.2em">${n}個目</span><input class="in" style="max-width:96px;display:inline-block" type="number" inputmode="decimal" min="0" step="0.01" aria-label="${n}個目の実重量（kg）" value="${h(val)}" placeholder="${h(ph)}" oninput="Pcs.changed(this)"><span class="lb">kg</span><button type="button" class="x pcx" aria-label="この1個を削除" onclick="Pcs.del(this)">×</button></div>`;
+  },
+  /* 初期値：小分けがあればその数、従来の aG だけなら1欄、未入力なら注文個数ぶんの空欄 */
+  initVals(it) {
+    const p = normActualPieces(it.aGs);
+    if (p.length) return p.map(gToKgStr);
+    if (+it.aG > 0) return [gToKgStr(it.aG)];
+    return Array(Math.max(1, +it.count || 1)).fill('');
+  },
+  html(id, kind, key, it) {
+    const ph = gToKgStr(+it.g || 0), vals = this.initVals(it);
+    return `<div class="pcs" id="${h(id)}" data-kind="${kind}" data-key="${h(key)}" data-ph="${h(ph)}">${vals.map((v, n) => this.row(n + 1, v, ph)).join('')}</div>
+      <button type="button" class="btn sm" style="margin-top:4px" onclick="Pcs.add('${h(id)}')">＋1個追加</button>`;
+  },
+  read(id) { const c = document.getElementById(id); if (!c) return null; return normActualPieces([...c.querySelectorAll('input')].map(x => kgToG(x.value))); },
+  relabel(c) {
+    const rows = [...c.querySelectorAll('.pcr')];
+    rows.forEach((r, n) => { const l = r.querySelector('.pcl'); if (l) l.textContent = (n + 1) + '個目'; const x = r.querySelector('.pcx'); if (x) x.style.visibility = rows.length > 1 ? 'visible' : 'hidden'; });
+  },
+  add(id) { const c = document.getElementById(id); if (!c) return; c.insertAdjacentHTML('beforeend', this.row(c.querySelectorAll('.pcr').length + 1, '', c.dataset.ph || '')); this.relabel(c); const ins = c.querySelectorAll('input'); if (ins.length) ins[ins.length - 1].focus(); },
+  del(btn) { const c = btn.closest('.pcs'); if (!c || c.querySelectorAll('.pcr').length <= 1) return; btn.closest('.pcr').remove(); this.relabel(c); this.fire(c); },
+  changed(el) { const c = el.closest('.pcs'); if (c) this.fire(c); },
+  fire(c) { if (c.dataset.kind === 'admin') Admin.pcsChanged(+c.dataset.key); else Shop.updBill(c.dataset.key); },
+  initAll(root) { (root || document).querySelectorAll('.pcs').forEach(c => this.relabel(c)); }
+};
 const clone = o => JSON.parse(JSON.stringify(o));
 const today = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 const jdate = s => { if (!s) return ''; const m = String(s).match(/(\d{4})-(\d{1,2})-(\d{1,2})/); return m ? `${+m[1]}年${+m[2]}月${+m[3]}日` : s; };
@@ -476,13 +521,14 @@ function computeOrder(o, S, prods, trust, noBack) {
     const base = trust && it.basePrice !== '' && it.basePrice != null ? +it.basePrice
       : trust && it.unitPrice !== '' && it.unitPrice != null ? +it.unitPrice : (p ? p.price : 0);
     const unit = markupPrice(base, m + cr);
-    /* aG = 加工後の実重量（この明細ぶんの合計g）。入っていればそれで金額を出す */
-    const aG = trust && it.aG !== '' && it.aG != null && +it.aG > 0 ? +it.aG : 0;
+    /* aG = 加工後の実重量（この明細ぶんの合計g）。aGs = 1個ずつの実重量（整数g）。入っていればそれで金額を出す */
+    const pieces = trust ? normActualPieces(it.aGs) : [];
+    const aG = !trust ? 0 : pieces.length ? pieces.reduce((a, x) => a + x, 0) : (+it.aG > 0 ? Math.round(+it.aG) : 0);
     const qty = aG || (+it.g) * (+it.count);
     const amount = Math.round(unit * qty / 1000);
     sub += amount;
     back += (cr ? Math.round(markupPrice(base, m) * qty / 1000) : amount) - Math.round(base * qty / 1000);
-    return { pid: String(it.pid || ''), name: p ? (p.cat + ' ' + p.name) : String(it.name || ''), basePrice: base, unitPrice: unit, variable: p ? p.variable : !!it.variable, g: +it.g, count: +it.count, aG: aG || '', amount, note: String(it.note || '') };
+    return { pid: String(it.pid || ''), name: p ? (p.cat + ' ' + p.name) : String(it.name || ''), basePrice: base, unitPrice: unit, variable: p ? p.variable : !!it.variable, g: +it.g, count: +it.count, aG: aG || '', aGs: pieces.length ? pieces : [], amount, note: String(it.note || '') };
   });
   o.extras = (trust ? (o.extras || []) : []).filter(x => x && String(x.name || '').trim()).map(x => ({ name: String(x.name), amount: +x.amount || 0, note: String(x.note || '') }));
   o.extras.forEach(x => sub += x.amount);
@@ -759,7 +805,7 @@ const areaShip = (zip, addr, g) => { const z = shipZone(zip, addr) || SHIP_DEFAU
 /* うすなが牧場→NATURE KOBE の送料の実費（切り上げる前の金額）。仕入の請求書に使う */
 const areaShipCost = (zip, addr, g) => { const z = shipZone(zip, addr); if (!z) return 0; return (+g || 0) > SIZE120_G ? (z.c120 || 0) : (z.c100 || 0); };
 /* 注文1件の重さ（実重量が入っていればそれ） */
-const orderGrams = o => (o.items || []).reduce((a, i) => a + (+i.aG > 0 ? +i.aG : (+i.g || 0) * (+i.count || 0)), 0);
+const orderGrams = o => (o.items || []).reduce((a, i) => a + itemGramsOf(i), 0);
 const regionShip = (eid, addr, zip, g) => {
   if (isBtobEvent(eid)) return areaShip(zip, addr, g);
   const t = REGION_SHIP[eid]; if (!t) return null;
@@ -936,7 +982,7 @@ function orderCostOf(o){
     const base = isBtobEvent(o.eventId) && i.basePrice !== '' && i.basePrice != null ? +i.basePrice : null;
     const p = base != null ? base : i.cost != null && i.cost !== '' ? +i.cost : table[i.name];
     if (p == null || p === '' || isNaN(p)) { unknown = true; return; }
-    cost += (+i.aG > 0 ? +i.aG : (+i.g || 0) * (+i.count || 0)) / 1000 * p;
+    cost += itemGramsOf(i) / 1000 * p;
   });
   return { cost: Math.round(cost), unknown };
 }
@@ -2360,7 +2406,8 @@ const Admin = {
     if (!list.length) return toast('対象の注文がありません', true);
     $('#print').innerHTML = list.map(o => {
       const ev = this.A.events.find(e => e.id === o.eventId) || {};
-      const items = (o.items || []).map(i => `<tr><td>${h(i.name)}</td><td>${gl(+i.aG > 0 ? +i.aG : (+i.g || 0) * (+i.count || 0))}</td><td>${yen(i.unitPrice)}/kg</td><td>${yen(i.amount)}</td></tr>`).join('')
+      /* 実重量が入っていれば、小分けの内訳・確定実重量・確定単価・確定金額で印字する */
+      const items = (o.items || []).map(i => `<tr><td>${h(i.name)}</td><td>${actualGramsOf(i) ? h(formatActualDetail(i)) + `<br><small>（ご注文 ${h(gl(i.g))}×${h(i.count)}）</small>` : gl(itemGramsOf(i))}</td><td>${yen(i.unitPrice)}/kg</td><td>${yen(i.amount !== '' && i.amount != null ? i.amount : itemLineAmt(i.unitPrice, i))}</td></tr>`).join('')
         + (o.extras || []).map(x => `<tr><td colspan="3">${h(x.name)}</td><td>${yen(x.amount)}</td></tr>`).join('');
       return `<div class="pk" style="page-break-after:always"><h1>御請求書</h1>
         <p>${h(o.name)} 様　御中　／　請求番号 ${h(o.id)}　／　発行 ${h(jdate(today()))}</p>
@@ -2382,7 +2429,7 @@ const Admin = {
       <div class="top"><span class="nm">${h(o.name)} 様</span><span class="tt num">${yen(o.total)}</span></div>
       <div class="meta">${h(o.id)}　${h(o.memo || o.source || '')}${o.storage ? '　' + h(o.storage) : ''}</div>
       <div class="chipsr"><span class="chip c-${o.status}">${o.status}</span>${o.paid ? '<span class="chip c-paid">入金済</span>' : '<span class="chip c-unpaid">未入金</span>'}${o.payment ? `<span class="chip c-gray">${h(payLabel(o.payment))}</span>` : ''}${o.receipt ? '<span class="chip c-gray">領収書</span>' : ''}${!o.email ? '<span class="chip c-warn">メールなし</span>' : (o.mail && o.mail.confirm ? '' : '<span class="chip c-gray">確認メール未</span>')}${o.status === '発送済' && o.email && !(o.mail && o.mail.ship) ? '<span class="chip c-warn">発送メール未</span>' : ''}${o.paid && o.email && !(o.mail && (o.mail.receipt || o.mail.paid)) ? '<span class="chip c-warn">領収書メール未</span>' : ''}${o.mail && o.mail.remind && !o.paid ? '<span class="chip c-gray">催促メール済</span>' : ''}${(o.checks || '').trim() ? '<span class="chip c-warn">要確認</span>' : ''}${Admin.perkChip(o)}</div>
-      <div class="items">${o.kai ? `ご参加 ${kaiMix(o).people}名${kaiMixText(kaiMix(o)) ? '（' + kaiMixText(kaiMix(o)) + '）' : ''}` : h((o.items || []).map(i => i.name.replace(/^\S+\s/, '') + ' ' + gl(i.g) + (i.count > 1 ? '×' + i.count : '')).join('、'))}</div></button>`).join('');
+      <div class="items">${o.kai ? `ご参加 ${kaiMix(o).people}名${kaiMixText(kaiMix(o)) ? '（' + kaiMixText(kaiMix(o)) + '）' : ''}` : h((o.items || []).map(i => i.name.replace(/^\S+\s/, '') + ' ' + (actualGramsOf(i) ? gToKgStr(actualGramsOf(i)) + 'kg(注' + gl(i.g) + '×' + i.count + ')' : gl(i.g) + (i.count > 1 ? '×' + i.count : ''))).join('、'))}</div></button>`).join('');
   },
   /* ---- 注文の編集 ---- */
   newOrder(eid, backEid) {
@@ -2448,7 +2495,7 @@ const Admin = {
     const E = this.E, A = this.A, t = this.calcE();
     const PR = this.prodsFor(E.eventId);
     const pOpts = sel => PR.map(p => `<option value="${h(p.id)}" ${sel === p.id ? 'selected' : ''}>${h(p.cat)} ${h(p.name)}</option>`).join('') + `<option value="" ${!sel ? 'selected' : ''}>（自由入力）</option>`;
-    const fld = (path, label, opt = {}) => `<label class="f">${label}</label><input class="in" type="${opt.type || 'text'}" value="${h(this.get(path))}" oninput="Admin.setE('${path}',this.value)" placeholder="${h(opt.ph || '')}">`;
+    const fld = (path, label, opt = {}) => `<label class="f">${label}</label><input class="in"${opt.id ? ` id="${opt.id}"` : ''} type="${opt.type || 'text'}" value="${h(this.get(path))}" oninput="Admin.setE('${path}',this.value)" placeholder="${h(opt.ph || '')}">`;
     const segE = (path, opts) => `<div class="seg">${opts.map(o => `<label class="${this.get(path) === o ? 'on' : ''}"><input type="radio" ${this.get(path) === o ? 'checked' : ''} onchange="Admin.setE('${path}','${o}',1)">${o}</label>`).join('')}</div>`;
     openSheet(`<div class="hd"><button class="x" onclick="Admin.closeE()" aria-label="閉じる">✕</button><div class="t">${E.id ? h(E.id) + '　' + h(E.name) + ' 様' : '新しい注文'}</div><span class="chip c-${E.status}">${E.status}</span></div>
     <div class="bd">
@@ -2471,15 +2518,16 @@ const Admin = {
       </div>` : `<div class="card"><h3>商品</h3>
         ${E.items.map((it, i) => `<div class="itm"><div class="r1"><select onchange="Admin.setItem(${i},'pid',this.value,1)">${pOpts(it.pid)}</select><button class="x" onclick="Admin.delItem(${i})" aria-label="削除">✕</button></div>
           ${!it.pid ? `<div class="r1" style="margin-top:6px"><input style="flex:1" placeholder="商品名" value="${h(it.name || '')}" oninput="Admin.setItem(${i},'name',this.value)"></div>` : ''}
-          <div class="r2"><input type="number" inputmode="numeric" value="${h(it.g)}" oninput="Admin.setItem(${i},'g',this.value)" aria-label="グラム"><span class="lb">g ×</span><input style="width:58px" type="number" inputmode="numeric" value="${h(it.count)}" oninput="Admin.setItem(${i},'count',this.value)" aria-label="個数"><span class="lb">個　元値/kg</span><input style="width:92px" type="number" inputmode="numeric" value="${h(baseOf(it))}" oninput="Admin.setItem(${i},'basePrice',this.value)" aria-label="元値"><span class="amt num" id="ia-${i}">${yen(lineAmt(markupPrice(baseOf(it), this.curMarkup()), it.g, it.count))}</span></div>
+          <div class="r2"><input type="number" inputmode="numeric" value="${h(it.g)}" oninput="Admin.setItem(${i},'g',this.value)" aria-label="グラム"><span class="lb">g ×</span><input style="width:58px" type="number" inputmode="numeric" value="${h(it.count)}" oninput="Admin.setItem(${i},'count',this.value)" aria-label="個数"><span class="lb">個　元値/kg</span><input style="width:92px" type="number" inputmode="numeric" value="${h(baseOf(it))}" oninput="Admin.setItem(${i},'basePrice',this.value)" aria-label="元値"><span class="amt num" id="ia-${i}">${yen(itemLineAmt(markupPrice(baseOf(it), this.curMarkup() + this.curCard()), it))}</span></div>
           ${this.curMarkup() + this.curCard() ? `<div class="xs mut" id="ib-${i}">販売単価 ${yen(markupPrice(baseOf(it), this.curMarkup() + this.curCard()))}/kg（元値＋${this.curMarkup() + this.curCard()}%${this.curCard() ? '・うちカード分' + this.curCard() + '%' : ''}）</div>` : ''}
+          ${this.showActual(it) ? this.actualHtml(it, i) : ''}
           <div class="r1" style="margin-top:6px"><input style="flex:1" placeholder="メモ（例：すき焼き用）" value="${h(it.note || '')}" oninput="Admin.setItem(${i},'note',this.value)"></div></div>`).join('')}
         <button class="btn sm" style="margin-top:8px" onclick="Admin.addItem()">＋ 商品を追加</button>
         <p class="hint">価格変動（〜）の商品は、確定したら単価を書き換えてください。</p>
         <h3 style="margin-top:16px">その他（テールなど表にない品）</h3>
         ${(E.extras || []).map((x, i) => `<div class="row" style="margin:6px 0"><input class="in grow" placeholder="品名" value="${h(x.name)}" oninput="Admin.setExtra(${i},'name',this.value)"><input class="in" style="width:120px" type="number" inputmode="numeric" placeholder="金額(税抜)" value="${h(x.amount)}" oninput="Admin.setExtra(${i},'amount',this.value)"><button class="x" onclick="Admin.delExtra(${i})">✕</button></div>`).join('')}
         <button class="btn sm" onclick="Admin.addExtra()">＋ その他を追加</button>
-        <div class="g2" style="margin-top:8px"><div>${fld('shipping', '送料（税抜）', { type: 'number' })}</div><div>${fld('taxRate', 'お肉の税率（%）', { type: 'number' })}</div></div>
+        <div class="g2" style="margin-top:8px"><div>${fld('shipping', '送料（税抜）', { type: 'number', id: 'e-shipping' })}</div><div>${fld('taxRate', 'お肉の税率（%）', { type: 'number' })}</div></div>
         <table class="summary" style="margin-top:12px" id="etot">${this.totHtml(t)}</table>
       </div>`}
       <div class="card"><h3>${E.kai ? 'お申し込み者さま' : 'お客様'}</h3>
@@ -2519,6 +2567,7 @@ const Admin = {
     </div>
     <div class="ft"><button class="btn pri" style="flex:1" id="savebtn" onclick="Admin.saveE()">保存</button>
       ${E.id ? `<button class="btn" onclick="Admin.mail('confirm')">確認メール</button>${E.kai ? '' : `<button class="btn" onclick="Admin.autoMail('ship')">発送メール送信</button><button class="btn" onclick="Admin.autoMail('remind')">お支払いの催促メール送信</button>`}<button class="btn" onclick="Admin.autoMail('receipt')">領収書メール送信</button><button class="btn" onclick="Admin.receipt()">領収書PDF</button><button class="btn danger" onclick="Admin.askDelOrder()">削除</button>` : ''}</div>`);
+    Pcs.initAll($('#sheet'));
   },
   perkOf(o) { const e = this.A.events.find(x => x.id === o.eventId); return e ? perkFor(parsePerks(e.perks), o.subtotal).cur : null; },
   perkChip(o) { const p = this.perkOf(o); return p && o.status !== 'キャンセル' ? `<span class="chip" style="background:var(--goldl);color:#7a5a12">🍷${yen(p.val)}相当</span>` : ''; },
@@ -2650,15 +2699,61 @@ const Admin = {
   updTot() { const el = $('#etot'); if (!el) return; const t = this.calcE();
     el.innerHTML = this.E.kai ? this.kaiTotRows(t) : this.totHtml(t); },
   setItem(i, k, v, re) {
-    const it = this.E.items[i];
+    const it = this.E.items[i], g0 = orderGrams(this.E);
     if (k === 'pid') { it.pid = v; const p = this.prodsFor(this.E.eventId).find(x => x.id === v); if (p) { it.basePrice = p.price; delete it.unitPrice; it.name = p.cat + ' ' + p.name; it.variable = p.variable; } }
     else if (k === 'basePrice') { it.basePrice = v === '' ? '' : +v; delete it.unitPrice; }
     else it[k] = (k === 'g' || k === 'count') ? (v === '' ? '' : +v) : v;
+    if (k === 'g' || k === 'count') this.autoShip(g0);
     if (re) return this.rerenderEdit();
     const m = this.curMarkup() + this.curCard(), sp = markupPrice(baseOf(it), m);
-    const a = document.getElementById('ia-' + i); if (a) a.textContent = yen(lineAmt(sp, it.g, it.count));
+    /* 実重量が入っていれば実重量で計算（販売単価はカード分も含めた値） */
+    const a = document.getElementById('ia-' + i); if (a) a.textContent = yen(itemLineAmt(sp, it));
     const bb = document.getElementById('ib-' + i); if (bb) bb.textContent = `販売単価 ${yen(sp)}/kg（元値＋${m}%）`;
+    this.updActualInfo(i);
     this.updTot();
+  },
+  /* ---- 発送実重量（1個ずつ小分け・kg）。BtoB、または既に実重量が入っている注文で出す ---- */
+  showActual(it) { return isBtobEvent(this.E.eventId) || actualGramsOf(it) > 0; },
+  actualHtml(it, i) {
+    const g0 = (+it.g || 0) * (+it.count || 0);
+    return `<div class="aw" style="margin-top:8px;padding:8px;border:1px dashed #c9b98a;border-radius:8px;background:#fffdf5">
+      <div class="sm b">発送実重量（kg・1個ずつ小分け）</div>
+      <div class="xs mut">ご注文時：${h(gl(it.g))} × ${h(it.count)}個（目安合計 ${h(gToKgStr(g0))}kg）</div>
+      ${Pcs.html('pcs-a-' + i, 'admin', i, it)}
+      <button type="button" class="btn sm" style="margin-top:4px" onclick="Admin.clearActual(${i})">実重量をクリア</button>
+      <div class="xs" id="awi-${i}" style="margin-top:6px">${this.actualInfo(it)}</div></div>`;
+  },
+  actualInfo(it) {
+    const sp = markupPrice(baseOf(it), this.curMarkup() + this.curCard()), ag = actualGramsOf(it);
+    if (!ag) return `<span class="mut">実重量は未入力です。注文時重量で仮計算：${h(gl(itemGramsOf(it)))} × 販売単価 ${yen(sp)}/kg ＝ ${yen(itemLineAmt(sp, it))}</span>`;
+    const p = normActualPieces(it.aGs);
+    return `<b>確定実重量：${h(gToKgStr(ag))}kg${p.length >= 2 ? '（' + h(p.map(x => gToKgStr(x) + 'kg').join(' + ')) + '）' : ''} × 販売単価 ${yen(sp)}/kg ＝ 確定小計 ${yen(itemLineAmt(sp, it))}</b>
+      <div class="warnbox" style="margin-top:4px">実重量が入力されているため金額は実重量で計算されます（実重量をクリアすると注文時重量に戻ります）</div>`;
+  },
+  updActualInfo(i) { const el = document.getElementById('awi-' + i), it = this.E.items[i]; if (el && it) el.innerHTML = this.actualInfo(it); },
+  /* 業務用は、重さで送料のサイズ（10kg超は120サイズ）が変わる。自動の送料のままなら付け直す（手で変えた送料は触らない） */
+  autoShip(gBefore) {
+    const E = this.E; if (!isBtobEvent(E.eventId)) return;
+    const st = E.shipTo && E.shipTo.on && String(E.shipTo.address || '').trim();
+    const zip = st ? E.shipTo.zip : E.zip, addr = st ? E.shipTo.address : E.address;
+    const before = areaShip(zip, addr, gBefore), after = areaShip(zip, addr, orderGrams(E));
+    if (before === after || !(E.shipping === '' || E.shipping == null || +E.shipping === before)) return;
+    E.shipping = after; const el = $('#e-shipping'); if (el) el.value = String(after);
+  },
+  pcsChanged(i) {
+    const it = this.E.items[i]; if (!it) return;
+    const g0 = orderGrams(this.E), p = Pcs.read('pcs-a-' + i) || [];
+    it.aGs = p; it.aG = p.length ? p.reduce((a, x) => a + x, 0) : '';
+    this.autoShip(g0);
+    const a = document.getElementById('ia-' + i); if (a) a.textContent = yen(itemLineAmt(markupPrice(baseOf(it), this.curMarkup() + this.curCard()), it));
+    this.updActualInfo(i); this.updTot();
+  },
+  clearActual(i) {
+    const it = this.E.items[i]; if (!it) return;
+    const g0 = orderGrams(this.E);
+    it.aGs = []; it.aG = '';
+    this.autoShip(g0);
+    this.rerenderEdit(); toast('実重量をクリアしました（注文時重量で計算します）');
   },
   addItem(silent) { const p = this.A.products[0]; this.E.items.push({ pid: p ? p.id : '', name: p ? p.cat + ' ' + p.name : '', basePrice: p ? p.price : 0, g: 200, count: 1, note: '' }); if (!silent) this.rerenderEdit(); },
   delItem(i) { this.E.items.splice(i, 1); this.rerenderEdit(); },
@@ -3145,15 +3240,16 @@ const Shop = {
       <p class="sm mut">発送したら「発送日」と「伝票番号」を入れて「発送完了」を押してください。確認画面のあと、お客様に発送のお知らせメールが届きます。</p>
       ${list.length ? list.map(o => this.card(o, evName(o.eventId))).join('') : '<p class="mut">該当する注文はありません</p>'}
     </div>`;
+    Pcs.initAll($('#app'));
     if (keepY) window.scrollTo(0, keepY);
   },
   card(o, evn) {
     return `<div class="card" id="sc-${o.id}"><div class="row wrapf"><b style="font-size:17px">${h(shipName(o))} 様</b><span class="store ${o.storage || 'none'}">${h(o.storage || '保存状態 未定')}</span><span class="chip c-${o.status}">${o.status === '発注済' ? '未発送' : '発送済'}</span>${o.shipMailSent ? '<span class="chip c-paid">発送メール送信済</span>' : ''}${hopeDateOf(o) ? `<span class="chip ${o.status === '発注済' && hopeLeft(hopeDateOf(o)) <= 3 ? 'c-warn' : ''}">お届け希望 ${h(hopeLabel(hopeDateOf(o)) + hopeTimeSuffix(o))}</span>` : ''}</div>
       <div class="xs mut">${h(o.id)}　${h(evn)}${o.shipTo && o.shipTo.on ? `　（ご注文者：${h(o.name)} 様）` : ''}</div>
       <div style="margin:8px 0" class="sm">${h(shipAddr(o))}<br>TEL ${h(shipTel(o) || '（なし）')}</div>
-      <table class="agg">${o.items.map((i, k) => `<tr><td>${h(i.name)}${i.note ? `<div class="xs mut">${h(i.note)}</div>` : ''}</td><td class="n">${gl(i.g)} × ${i.count}${o.btob ? `<div style="margin-top:3px"><input class="in" style="max-width:110px;display:inline-block" type="number" inputmode="numeric" min="0" step="10" aria-label="実重量（g）" id="ag-${h(o.id)}-${k}" value="${i.aG || ''}" placeholder="${(+i.g || 0) * (+i.count || 0)}" oninput="Shop.updBill('${h(o.id)}')"><span class="lb">g 実測</span></div>` : ''}</td></tr>`).join('')}${(o.extras || []).map(x => `<tr><td colspan="2">${h(x.name)}</td></tr>`).join('')}</table>
+      <table class="agg">${o.items.map((i, k) => `<tr><td>${h(i.name)}${i.note ? `<div class="xs mut">${h(i.note)}</div>` : ''}</td><td class="n">${gl(i.g)} × ${i.count}${o.btob ? `<div style="margin-top:3px;text-align:left">${Pcs.html('pcs-' + o.id + '-' + k, 'shop', o.id, i)}<div class="xs" id="sai-${h(o.id)}-${k}" style="margin-top:4px">${this.actualLine(o, i, null)}</div></div>` : ''}</td></tr>`).join('')}${(o.extras || []).map(x => `<tr><td colspan="2">${h(x.name)}</td></tr>`).join('')}</table>
       ${o.btob ? `<div id="sb-${o.id}">${this.billRow(o)}</div>` : ''}
-      ${o.btob ? '<p class="xs mut" style="margin:4px 0 0">加工後の実重量（g）を入れてください。空欄ならご注文どおりの重量で請求します。この重量で金額が確定し、納品書としてお客様へメールが届きます。</p>' : ''}
+      ${o.btob ? '<p class="xs mut" style="margin:4px 0 0">加工後の実重量を1個ずつ（kg）入れてください（例：1.32 と 1.37）。空欄ならご注文どおりの重量で請求します。この重量で金額が確定し、納品書としてお客様へメールが届きます。</p>' : ''}
       ${o.note ? `<div class="warnbox">備考：${h(o.note)}</div>` : ''}
       <div class="g2" style="margin-top:6px"><div><label class="f">発送日</label><input class="in" type="date" id="sd-${o.id}" value="${h(o.shipDate)}"></div>
       <div><label class="f">配送業者</label><select class="in" id="sca-${o.id}">${CARRIERS.map(c => `<option ${(o.carrier || 'ヤマト運輸') === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div></div>
@@ -3166,9 +3262,7 @@ const Shop = {
   billOne(o, live) {
     let sub = 0, unknown = 0, g = 0;
     (o.items || []).forEach((i, k) => {
-      const el = live ? $('#ag-' + o.id + '-' + k) : null;
-      const ag = el && +el.value > 0 ? +el.value : (+i.aG > 0 ? +i.aG : 0);
-      const w = ag || (+i.g || 0) * (+i.count || 0);
+      const w = itemGramsOf(this.liveItem(o, i, k, live));
       g += w;
       const unit = i.cost !== '' && i.cost != null ? +i.cost : costOfName(o.eventId, i.name);
       if (unit == null) unknown++; else sub += Math.round(unit * w / 1000);
@@ -3186,7 +3280,24 @@ const Shop = {
       ${b.unknown ? `<div class="warnbox">単価が分からない商品が ${b.unknown}件あります。金額に入っていないので、手で足してください。</div>` : ''}
       ${b.ship ? '' : '<p class="xs mut" style="margin:4px 0 0">送料はお届け先から出しています。出ない場合は別途ご連絡ください。</p>'}`;
   },
-  updBill(id) { const o = (this.D.orders || []).find(x => x.id === id); const el = $('#sb-' + id); if (o && el) el.innerHTML = this.billRow(o, true); },
+  updBill(id) {
+    const o = (this.D.orders || []).find(x => x.id === id); if (!o) return;
+    (o.items || []).forEach((i, k) => { const el = document.getElementById('sai-' + id + '-' + k); if (el) el.innerHTML = this.actualLine(o, i, k); });
+    const el = $('#sb-' + id); if (el) el.innerHTML = this.billRow(o, true);
+  },
+  /* 入力中の小分け（kg）を読んだ明細。live でなければ保存済みの値。入力欄が空なら注文時の重量に戻る（保存時と同じ） */
+  liveItem(o, i, k, live) {
+    const p = live ? Pcs.read('pcs-' + o.id + '-' + k) : null;
+    return p == null ? i : Object.assign({}, i, { aGs: p, aG: p.length ? p.reduce((a, x) => a + x, 0) : '' });
+  },
+  /* 商品ごとの「確定実重量：2.69kg（1.32kg + 1.37kg）」と仕切り小計（精肉店には販売単価は出さない） */
+  actualLine(o, i, k) {
+    const it = k == null ? i : this.liveItem(o, i, k, true), ag = actualGramsOf(it), w = itemGramsOf(it);
+    const unit = i.cost !== '' && i.cost != null ? +i.cost : costOfName(o.eventId, i.name);
+    const p = normActualPieces(it.aGs);
+    const head = ag ? `<b>確定実重量：${h(gToKgStr(ag))}kg${p.length >= 2 ? '（' + h(p.map(x => gToKgStr(x) + 'kg').join(' + ')) + '）' : ''}</b>` : `<span class="mut">未入力（ご注文どおり ${h(gl(w))} で計算）</span>`;
+    return head + (unit == null ? '' : `<br>仕切り小計 ${yen(unit)}/kg × ${h(gToKgStr(w))}kg ＝ <b>${yen(Math.round(unit * w / 1000))}</b>`);
+  },
   /* ---- NATURE KOBE へのご請求（発送済み分をイベントごとにまとめる） ---- */
   shipped(list) { return (list || []).filter(o => o.status === '発送済').sort((a, b) => a.id < b.id ? -1 : 1); },
   bill(list) {
@@ -3194,7 +3305,7 @@ const Shop = {
     let ship = 0, shipUnknown = 0;
     this.shipped(list).forEach(o => {
       (o.items || []).forEach(i => {
-        const g = +i.aG > 0 ? +i.aG : (+i.g || 0) * (+i.count || 0);
+        const g = itemGramsOf(i);
         const unit = i.cost !== '' && i.cost != null ? +i.cost : costOfName(o.eventId, i.name);
         const k = i.name + '|' + (unit == null ? '' : unit);
         rows[k] = rows[k] || { name: i.name, unit: unit, g: 0 };
@@ -3253,7 +3364,7 @@ const Shop = {
       </table>
       <h2 style="font-size:14px">注文ごと</h2>
       <table><tr><th style="width:18%">注文番号</th><th style="width:28%">お届け先</th><th>内容</th><th style="width:12%">発送日</th></tr>
-      ${this.shipped(inEv).map(o => `<tr><td>${h(o.id)}</td><td>${h(shipName(o))} 様<br>${h(shipAddr(o))}</td><td>${o.items.map(i => h(i.name + ' ' + gl(+i.aG > 0 ? +i.aG : (+i.g || 0) * (+i.count || 0)))).join('<br>')}</td><td>${h(o.shipDate || '')}</td></tr>`).join('')}
+      ${this.shipped(inEv).map(o => `<tr><td>${h(o.id)}</td><td>${h(shipName(o))} 様<br>${h(shipAddr(o))}</td><td>${o.items.map(i => h(i.name + ' ' + (actualGramsOf(i) ? formatActualDetail(i) : gl(itemGramsOf(i))))).join('<br>')}</td><td>${h(o.shipDate || '')}</td></tr>`).join('')}
       </table></div>`;
     setTimeout(() => window.print(), 50);
   },
@@ -3265,7 +3376,8 @@ const Shop = {
     const o = this.D.orders.find(x => x.id === id);
     this._saving = true;
     /* 業務用は実重量で金額を確定する。空欄はご注文どおり */
-    const actual = o && o.btob ? (o.items || []).map((it, k) => ({ i: k, g: +(($('#ag-' + id + '-' + k) || {}).value || 0) })) : null;
+    /* 1個ずつの実重量（kg）を整数gにして送る。pieces が正、g はその合計 */
+    const actual = o && o.btob ? (o.items || []).map((it, k) => { const pieces = Pcs.read('pcs-' + id + '-' + k) || []; return { i: k, g: pieces.reduce((a, x) => a + x, 0), pieces }; }) : null;
     try {
       const r = await api('shopUpdate', { pass: this.pass(), id, shipDate, carrier, tracking, actual });
       const i = this.D.orders.findIndex(o => o.id === id); this.D.orders[i] = r.order;
