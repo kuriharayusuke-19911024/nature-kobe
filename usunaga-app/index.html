@@ -6,7 +6,7 @@
 :root{
   --bg:#eef2ee; --surface:#ffffff; --surface-2:#f6f8f5; --ink:#1b2621; --muted:#5a6a62; --line:#d6ded8;
   --accent:#1f5c46; --accent-ink:#ffffff; --straw:#b8862a; --straw-bg:#fbf3df;
-  --good:#2c7a4b; --good-bg:#e3f2e8; --warn:#9a6a12; --warn-bg:#fbefd6; --bad:#b0412e; --bad-bg:#f9e4df; --none:#6b7770; --none-bg:#eceeec;
+  --good:#2c7a4b; --good-bg:#e3f2e8; --warn:#9a6a12; --warn-bg:#fbefd6; --bad:#b0412e; --bad-bg:#f9e4df; --none:#6b7770; --none-bg:#eceeec; --blue:#2a5d9f; --blue-bg:#e2ecf8; --purple:#6b3fa0; --purple-bg:#eee5f6;
   --shadow:0 1px 2px rgba(20,40,30,.06),0 4px 16px rgba(20,40,30,.06);
   --f-body:"BIZ UDPGothic","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,system-ui,sans-serif;
   --f-disp:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif;
@@ -14,12 +14,12 @@
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#111814; --surface:#18211c; --surface-2:#1d2822; --ink:#e4ebe6; --muted:#9aaba1; --line:#2b3831;
   --accent:#6cc39a; --accent-ink:#0f1b15; --straw:#e0b659; --straw-bg:#2d2715;
-  --good:#71d19b; --good-bg:#1a3326; --warn:#e8bb5c; --warn-bg:#342a14; --bad:#f08a76; --bad-bg:#3a1f1a; --none:#9aa59f; --none-bg:#242d28;
+  --good:#71d19b; --good-bg:#1a3326; --warn:#e8bb5c; --warn-bg:#342a14; --bad:#f08a76; --bad-bg:#3a1f1a; --none:#9aa59f; --none-bg:#242d28; --blue:#8db8ec; --blue-bg:#1a2838; --purple:#c3a2e8; --purple-bg:#2c2238;
   --shadow:0 1px 2px rgba(0,0,0,.3); color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#111814; --surface:#18211c; --surface-2:#1d2822; --ink:#e4ebe6; --muted:#9aaba1; --line:#2b3831;
   --accent:#6cc39a; --accent-ink:#0f1b15; --straw:#e0b659; --straw-bg:#2d2715;
-  --good:#71d19b; --good-bg:#1a3326; --warn:#e8bb5c; --warn-bg:#342a14; --bad:#f08a76; --bad-bg:#3a1f1a; --none:#9aa59f; --none-bg:#242d28;
+  --good:#71d19b; --good-bg:#1a3326; --warn:#e8bb5c; --warn-bg:#342a14; --bad:#f08a76; --bad-bg:#3a1f1a; --none:#9aa59f; --none-bg:#242d28; --blue:#8db8ec; --blue-bg:#1a2838; --purple:#c3a2e8; --purple-bg:#2c2238;
   --shadow:0 1px 2px rgba(0,0,0,.3); color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -69,7 +69,7 @@ tr:last-child td{border-bottom:0}
 td.n,th.n{text-align:right}
 td.wrap{white-space:normal;min-width:140px}
 .pill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:700;white-space:nowrap}
-.p-good{background:var(--good-bg);color:var(--good)} .p-warn{background:var(--warn-bg);color:var(--warn)} .p-bad{background:var(--bad-bg);color:var(--bad)} .p-none{background:var(--none-bg);color:var(--none)}
+.p-good{background:var(--good-bg);color:var(--good)} .p-warn{background:var(--warn-bg);color:var(--warn)} .p-bad{background:var(--bad-bg);color:var(--bad)} .p-none{background:var(--none-bg);color:var(--none)} .p-blue{background:var(--blue-bg);color:var(--blue)} .p-purple{background:var(--purple-bg);color:var(--purple)}
 .kgroup{display:flex;flex-direction:column;gap:0}
 .kpi{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1.2fr) auto;gap:8px;align-items:center;padding:8px 2px;border-bottom:1px dashed var(--line)}
 .kpi:last-child{border-bottom:0}
@@ -115,6 +115,10 @@ td.wrap{white-space:normal;min-width:140px}
 .bar{height:8px;border-radius:4px;background:var(--none-bg);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--accent)}
 @media (max-width:520px){.kpi{grid-template-columns:minmax(0,1fr) auto;}.kpi .tg{grid-column:1;text-align:left}.kpi .val{grid-row:1;grid-column:2}.kpi .nm{grid-row:1;grid-column:1}.kpi>span:last-child{grid-column:2;justify-self:end}}
+.lnk{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer;font:inherit;font-weight:700}
+.tl-d{font-size:13px;font-weight:700;color:var(--muted);margin:8px 0 2px;padding-bottom:2px;border-bottom:1px solid var(--line)}
+.tl-i{border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:flex;flex-direction:column;gap:2px}
+.tl-i p{margin:0;white-space:pre-wrap;font-size:14px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head><body style="margin:0">
 
@@ -132,6 +136,7 @@ td.wrap{white-space:normal;min-width:140px}
     <button data-tab="breed">繁殖・分娩</button>
     <button data-tab="semen">精液</button>
     <button data-tab="grow">育成</button>
+    <button data-tab="field">現場報告・管理</button>
     <button data-tab="ship">出荷記録</button>
     <button data-tab="carcass">枝肉・収入</button>
     <button data-tab="asset">牛の在庫・会計</button>
@@ -264,7 +269,7 @@ const yen=v=>v==null?'—':'¥'+Math.round(v).toLocaleString('ja-JP');
 const GEST=285; // 黒毛和種の妊娠期間（日）
 
 /* ---------- state ---------- */
-const COLS=['ai','opu','semen','calving','cattle','carcass','items','orders','invoices','reports','income','feedstock','requests','shipments'];
+const COLS=['ai','opu','semen','calving','cattle','carcass','items','orders','invoices','reports','income','feedstock','requests','shipments','deathReports','hoofList','treatments','dailyReports'];
 const S={settings:null}; COLS.forEach(c=>S[c]=[]);
 let db=null, sample=null, downloads=null, loaded=false, dbState='wait';
 let tab='report';
@@ -332,11 +337,21 @@ const FORMS={
     {k:'sex',l:'性別',t:'select',opts:['雌','雄']},{k:'weight',l:'生時体重（kg）',t:'number',step:'0.1'},
     {k:'status',l:'状態',t:'select',opts:['正常','難産','死産'],def:'正常'},{k:'note',l:'備考',full:1}]},
   cattle:{title:'育成牛の記録',fields:()=>[
-    {k:'earTag',l:'個体識別番号',req:1},{k:'tagNo',l:'耳標番号（自家）'},{k:'sex',l:'性別',t:'select',opts:['','去勢','メス','オス']},{k:'kind',l:'区分',t:'select',opts:['育成','肥育','繁殖'],def:'育成'},{k:'owner',l:'所有者',t:'select',opts:cfg().owners,req:1},{k:'farm',l:'牛舎',t:'select',opts:cfg().farms,req:1},
+    {k:'earTag',l:'個体識別番号',req:1},{k:'tagNo',l:'耳標番号（自家）'},{k:'sex',l:'性別',t:'select',opts:['','去勢','メス','オス']},{k:'breed',l:'品種',t:'select',opts:BREEDS,def:'黒毛和種'},{k:'kind',l:'区分',t:'select',opts:['育成','肥育','繁殖'],def:'育成'},{k:'owner',l:'所有者',t:'select',opts:cfg().owners,req:1},{k:'farm',l:'牛舎',t:'select',opts:cfg().farms,req:1},{k:'pen',l:'牛房'},
     {k:'introPrice',l:'取得価額・導入価格（円）',t:'number'},
     {k:'birthDate',l:'生年月日',t:'date'},{k:'introDate',l:'導入日',t:'date',req:1,def:TODAY},{k:'introWeight',l:'導入時体重（kg）',t:'number'},
     {k:'status',l:'状態',t:'select',opts:['飼養中','出荷','死亡'],def:'飼養中'},
-    {k:'shipDate',l:'出荷日',t:'date'},{k:'shipWeight',l:'出荷体重（kg）',t:'number'},{k:'shipPrice',l:'出荷時の販売額（円）',t:'number'},{k:'deathDate',l:'死亡日',t:'date'},{k:'note',l:'備考',full:1}]},
+    {k:'shipDate',l:'出荷日',t:'date'},{k:'shipWeight',l:'出荷体重（kg）',t:'number'},{k:'shipPrice',l:'出荷時の販売額（円）',t:'number'},{k:'deathDate',l:'死亡日',t:'date'},{k:'deathCause',l:'死亡原因'},{k:'note',l:'備考',full:1}]},
+  hoofList:{title:'削蹄牛リスト',fields:()=>[
+    {k:'earTag',l:'個体識別番号',req:1,list:'cowTags'},{k:'farm',l:'牛舎',t:'select',opts:[''].concat(cfg().farms)},{k:'pen',l:'牛房'},
+    {k:'plannedDate',l:'削蹄予定日',t:'date',def:TODAY},{k:'doneDate',l:'削蹄実施日（空なら未実施）',t:'date'},{k:'condition',l:'状態・所見',full:1}]},
+  treatments:{title:'治療報告',fields:()=>[
+    {k:'date',l:'実施日',t:'date',req:1,def:TODAY},{k:'earTag',l:'個体識別番号',list:'cowTags'},{k:'farm',l:'牛舎',t:'select',opts:[''].concat(cfg().farms)},{k:'pen',l:'牛房'},
+    {k:'symptom',l:'症状',t:'textarea',full:1},{k:'treatment',l:'処置内容',t:'textarea',full:1},{k:'medicine',l:'使用薬剤'},{k:'staff',l:'獣医師・担当者'},
+    {k:'nextCheckDate',l:'次回確認日',t:'date'},{k:'note',l:'備考',full:1}]},
+  dailyReports:{title:'日常作業報告',fields:()=>[
+    {k:'date',l:'日付',t:'date',req:1,def:TODAY},{k:'farm',l:'牛舎',t:'select',opts:[''].concat(cfg().farms),req:1},{k:'reporter',l:'報告者',req:1,def:lsGet('usn-field-by')},
+    {k:'category',l:'作業区分',t:'select',opts:DAILY_CATS},{k:'content',l:'作業内容',t:'textarea',req:1,full:1},{k:'handover',l:'引き継ぎ事項・注意点',t:'textarea',full:1}]},
   carcass:{title:'枝肉成績',fields:()=>[
     {k:'date',l:'と畜日',t:'date',req:1,def:TODAY},{k:'earTag',l:'個体識別番号',req:1},{k:'owner',l:'所有者',t:'select',opts:cfg().owners},{k:'barn',l:'牛舎',t:'select',opts:cfg().barns,req:1},
     {k:'weight',l:'枝肉重量（kg）',t:'number',step:'0.1',req:1},{k:'grade',l:'格付',t:'select',opts:['A5','A4','A3','A2','B4','B3','B2']},
@@ -357,16 +372,18 @@ function field(f,val){
   let inner;
   if(f.t==='select') inner=`<select id="${id}" name="${f.k}">${f.opts.map(o=>{const [ov,ol]=Array.isArray(o)?o:[o,o];return `<option value="${esc(ov)}"${String(ov)===String(v)?' selected':''}>${esc(ol)}</option>`}).join('')}</select>`;
   else if(f.t==='textarea') inner=`<textarea id="${id}" name="${f.k}" rows="3">${esc(v)}</textarea>`;
-  else inner=`<input id="${id}" name="${f.k}" type="${f.t||'text'}" ${f.t==='number'?`inputmode="decimal" step="${f.step||'any'}"`:''} value="${esc(v)}"${f.req?' required':''}>`;
+  else inner=`<input id="${id}" name="${f.k}" type="${f.t||'text'}" ${f.t==='number'?`inputmode="decimal" step="${f.step||'any'}"`:''} value="${esc(v)}"${f.list?` list="${f.list}"`:''}${f.req?' required':''}>`;
   return `<div class="fld${f.full?' full':''}"><label for="${id}">${esc(f.l)}${f.req?' *':''}</label>${inner}</div>`}
 function openForm(col,rec,extra){
   const def=FORMS[col];const fs=def.fields();const r=rec||{};
   openModal(`<h2>${esc(def.title)}${rec&&rec.id?'を直す':'を追加'}</h2>${extra&&extra.head||''}
-  <form id="gform" class="form" novalidate>${fs.map(f=>field(f,r[f.k])).join('')}</form>
+  <form id="gform" class="form" novalidate>${fs.map(f=>field(f,r[f.k])).join('')}</form>${fs.some(f=>f.list==='cowTags')?cowTagList():''}
   <div class="sheet-f">${rec&&rec.id?`<button class="btn dng dl" id="fDel">削除</button>`:''}<button class="btn" id="fCancel">やめる</button><button class="btn pri" id="fSave">保存</button></div>`);
   $('#fCancel').onclick=closeModal;
   if(col==='carcass'){const t=$('#f_earTag');if(t)t.onchange=()=>{const c=findCattle(t.value);const o=$('#f_owner'),b=$('#f_barn');
     if(c){if(o&&c.owner)o.value=c.owner;if(b&&c.farm)b.value=c.farm;toast(`在庫の牛が見つかりました（${c.farm||''}・${c.owner||''}）`)}else if(t.value.trim())toast('在庫に同じ個体識別番号の牛はいません')}}
+  if(col==='hoofList'||col==='treatments'){const t=$('#f_earTag');if(t)t.onchange=()=>{const c=findCattle(t.value);const f=$('#f_farm'),p=$('#f_pen');
+    if(c){if(f&&c.farm)f.value=c.farm;if(p&&c.pen)p.value=c.pen;toast(`登録の牛が見つかりました（${[c.farm,c.pen].filter(Boolean).join('・')||'牛舎の登録なし'}）`)}else if(t.value.trim())toast('登録されている牛の中に、この番号の牛はいません（このまま保存はできます）')}}
   if(col==='invoices'){const a=$('#f_addressee'),b=$('#f_barn');if(a&&b){a.onchange=()=>{const d=(cfg().addrBarn||{})[a.value];if(d)b.value=d}; if(!r.barn&&!r.id&&a.value)a.onchange()}}
   if($('#fDel')) $('#fDel').onclick=async e=>{const b=e.currentTarget;if(b.dataset.sure){if(await del(col,rec.id)){closeModal();toast('削除しました')}}else{b.dataset.sure=1;b.textContent='本当に削除する'}};
   $('#fSave').onclick=async()=>{
@@ -377,7 +394,7 @@ function openForm(col,rec,extra){
     if(extra&&extra.merge) Object.assign(out,extra.merge);
     delete out.sample;
     $('#fSave').disabled=true;
-    if(await save(col,rec&&rec.id,out)){closeModal();if(col==='carcass')await shipLink(out);else toast('保存しました')}else $('#fSave').disabled=false};
+    if(await save(col,rec&&rec.id,out)){if(col==='dailyReports'&&out.reporter)lsSet('usn-field-by',out.reporter);closeModal();if(col==='carcass')await shipLink(out);else toast('保存しました')}else $('#fSave').disabled=false};
 }
 
 /* ---------- calculations ---------- */
@@ -619,7 +636,7 @@ V.grow=()=>{
   <section class="sec"><div class="sec-h"><h2>飼養中の牛を探す</h2></div>
     <div class="fld"><label for="cq">個体番号の一部</label><input id="cq" placeholder="例：1234"></div><div id="cres"></div></section>`};
 V.grow.bind=()=>{const q=$('#cq');q.oninput=()=>{const v=q.value.trim();const r=v?S.cattle.filter(c=>String(c.earTag).includes(v)).slice(0,20):[];
-  $('#cres').innerHTML=v?table(['牛舎','個体番号','状態','導入日',''],r.map(c=>[esc(c.farm),esc(c.earTag),esc(c.status),jpD(c.introDate),`<button class="btn sm" data-edit="cattle" data-id="${c.id}">出荷・死亡を記録</button>`]),'見つかりません'):'';bindCommon()}};
+  $('#cres').innerHTML=v?table(['牛舎','個体番号','状態','導入日',''],r.map(c=>[esc(c.farm),esc(c.earTag),esc(c.status),jpD(c.introDate),`<button class="btn sm" data-cow="${c.id}">詳しく</button> <button class="btn sm" data-edit="cattle" data-id="${c.id}">出荷・死亡を記録</button>`]),'見つかりません'):'';bindCommon()}};
 
 V.carcass=()=>{
   const ca=carcassStats(M),T=cfg().targets;
@@ -1107,6 +1124,7 @@ async function carcassPhoto(){
 function bindCommon(){
   document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>openForm(b.dataset.add));
   document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const r=S[b.dataset.edit].find(x=>x.id===b.dataset.id);if(r)openForm(b.dataset.edit,r)});
+  bindCow(document);
 }
 /* ---------- 出荷・モニタリング記録／出荷記録（出荷1件ごと＋牛1頭ごと） ---------- */
 const SHIP_CHECKS=[['drug','抗生剤の残留の確認（休薬期間）'],['needle','注射針の残留・残留疑いの有無'],['health','牛の健康状態'],['vehicle','輸送車両の消毒・清掃']];
@@ -1120,11 +1138,11 @@ V.ship=()=>{
   const list=S.shipments.filter(r=>ym(r.date)===M).sort((a,b)=>String(b.date+(b.time||'')).localeCompare(String(a.date+(a.time||''))));
   return `<h1 class="pg">出荷記録</h1>
   <section class="sec"><div class="sec-h"><h2>${jpM(M)}の出荷</h2><span class="sub">出荷・モニタリング記録（出荷1件ごと）と出荷記録（牛1頭ごと）をまとめて入れます</span><button class="btn pri" id="shipAdd">＋ 出荷を記録</button></div>
-    ${table(['出荷日時','出荷先','畜房',{t:'頭数',n:1},'輸送担当','確認項目','確認者',''],list.map(r=>{const n=shipChecksDone(r);
+    ${table(['出荷日時','出荷先','牛房',{t:'頭数',n:1},'輸送担当','確認項目','確認者',''],list.map(r=>{const n=shipChecksDone(r);
       return [jpD(r.date)+(r.time?' '+esc(r.time):''),esc(r.dest||'—'),esc(r.pen||'—'),(r.cows&&r.cows.length?r.cows.length:(r.headCount||0))+'頭',esc(r.transporter||'—'),
         shipHasIssue(r)?pill('bad','問題あり'):n===SHIP_CHECKS.length?pill('good','すべて確認'):pill('warn',`${n}/${SHIP_CHECKS.length} 確認`),esc(r.confirmer||'—'),
         `<button class="btn sm" data-shipedit="${r.id}">直す</button> <button class="btn sm" data-shipprint="${r.id}">印刷</button>`]}),'この月の出荷記録はまだありません')}
-    <p class="sub" style="margin:0">「＋ 出荷を記録」で、出荷日・出荷先・輸送担当などの共通の項目を1回入れると、出荷・モニタリング記録と出荷記録の両方に入ります。牛は登録済みの一覧から選ぶと、個体識別番号・畜舎・性別が自動で入ります。「印刷」で2つの記録を紙に出せます。</p></section>`};
+    <p class="sub" style="margin:0">「＋ 出荷を記録」で、出荷日・出荷先・輸送担当などの共通の項目を1回入れると、出荷・モニタリング記録と出荷記録の両方に入ります。牛は登録済みの一覧から選ぶと、個体識別番号・牛舎・性別が自動で入ります。「印刷」で2つの記録を紙に出せます。</p></section>`};
 V.ship.bind=()=>{
   $('#shipAdd').onclick=()=>shipForm(null);
   document.querySelectorAll('[data-shipedit]').forEach(b=>b.onclick=()=>shipForm(b.dataset.shipedit));
@@ -1152,7 +1170,7 @@ function drawShip(){
   const pick=q?S.cattle.filter(c=>(String(c.earTag).includes(q)||String(c.tagNo||'').includes(q))&&!SF.cows.some(x=>x.cattleId===c.id)).sort((a,b)=>(a.status==='飼養中'?0:1)-(b.status==='飼養中'?0:1)).slice(0,12):[];
   openModal(`<h2>${SF.id?'出荷記録を直す':'出荷を記録'}</h2>
   <h3 style="margin:4px 0 0;font-size:14px">共通の項目（両方の記録に入ります）</h3>
-  <div class="form">${inp('date','出荷日 *','date')}${inp('time','出荷時刻','time')}${inp('dest','出荷先 *')}${inp('pen','出荷畜房')}${inp('transporter','輸送担当・輸送業者')}
+  <div class="form">${inp('date','出荷日 *','date')}${inp('time','出荷時刻','time')}${inp('dest','出荷先 *')}${inp('pen','出荷牛房')}${inp('transporter','輸送担当・輸送業者')}
     ${inp('headCount','出荷頭数（牛を選ぶと自動）','number',SF.cows.length?`placeholder="${SF.cows.length}" disabled`:'inputmode="numeric"')}</div>
   <h3 style="margin:8px 0 0;font-size:14px">出荷・モニタリング記録（出荷前の確認）</h3>
   <div style="overflow:auto"><table class="cowtbl"><tr><th>確認すること</th><th>結果</th><th>実施担当者</th><th>メモ（問題ありの時は内容）</th></tr>
@@ -1162,7 +1180,7 @@ function drawShip(){
   <div class="fld"><label for="sf_q">牛を選ぶ（個体識別番号か耳標番号の一部）</label><input id="sf_q" value="${esc(q)}" placeholder="例：1234" inputmode="numeric"></div>
   <div class="picklist">${pick.map(c=>`<button type="button" data-pk="${c.id}">${esc(c.earTag)}${c.tagNo?'（耳標 '+esc(c.tagNo)+'）':''}・${esc(c.farm||'—')}・${esc(c.sex||'—')}・${esc(c.status||'飼養中')}</button>`).join('')}${q&&!pick.length?'<p class="sub">見つかりません</p>':''}</div>
   <div class="row"><button class="btn sm" type="button" id="sfManual">一覧にない牛を手で追加</button></div>
-  ${SF.cows.length?`<div style="overflow:auto"><table class="cowtbl"><tr><th>畜舎</th><th>畜房</th><th>個体識別番号</th><th>品種</th><th>性別</th><th>健康状態</th><th>不良の内容</th><th>輸送業者</th><th>備考</th><th></th></tr>
+  ${SF.cows.length?`<div style="overflow:auto"><table class="cowtbl"><tr><th>牛舎</th><th>牛房</th><th>個体識別番号</th><th>品種</th><th>性別</th><th>健康状態</th><th>不良の内容</th><th>輸送業者</th><th>備考</th><th></th></tr>
     ${SF.cows.map((c,i)=>`<tr><td><input id="cw_${i}_barn" value="${esc(c.barn||'')}"></td><td><input id="cw_${i}_pen" value="${esc(c.pen||'')}"></td>
       <td><input id="cw_${i}_earTag" value="${esc(c.earTag||'')}" ${c.cattleId?'readonly':''}></td>
       <td><input id="cw_${i}_breed" list="breedList" value="${esc(c.breed||'')}"></td>
@@ -1200,20 +1218,354 @@ function shipPrint(r){
   table{border-collapse:collapse;width:100%}th,td{border:1px solid #444;padding:4px 6px;text-align:left;vertical-align:top}th{background:#eee;white-space:nowrap}.pb{page-break-before:always}
   @page{size:A4 landscape;margin:10mm}</style></head><body>
   <h1>出荷・モニタリング記録</h1><p>${esc(cfg().office||'')}</p>
-  <table><tr><th>出荷日</th>${td(r.date+(r.time?' '+r.time:''))}<th>出荷畜房</th>${td(r.pen)}<th>出荷頭数</th>${td((cows.length||r.headCount||'')+'頭')}</tr>
+  <table><tr><th>出荷日</th>${td(r.date+(r.time?' '+r.time:''))}<th>出荷牛房</th>${td(r.pen)}<th>出荷頭数</th>${td((cows.length||r.headCount||'')+'頭')}</tr>
   <tr><th>出荷先</th>${td(r.dest)}<th>輸送担当</th><td colspan="3">${esc(r.transporter||'')}</td></tr></table>
   <h2>出荷前の確認</h2><table><tr><th>確認すること</th><th>結果</th><th>実施担当者</th><th>メモ</th></tr>
   ${SHIP_CHECKS.map(([k,l])=>{const c=C[k]||{};return `<tr><td>${l}</td>${td(c.st)}${td(c.by)}${td(c.note)}</tr>`}).join('')}</table>
   <table style="margin-top:8px"><tr><th>確認日</th>${td(r.confirmDate)}<th>確認者</th>${td(r.confirmer)}</tr></table>
   <h1 class="pb">出荷記録</h1>
   <table><tr><th>出荷日時</th>${td(r.date+(r.time?' '+r.time:''))}<th>出荷先</th>${td(r.dest)}<th>確認者</th>${td(r.checker)}</tr></table>
-  <table style="margin-top:8px"><tr><th>No.</th><th>畜舎</th><th>畜房</th><th>個体識別番号</th><th>品種</th><th>性別</th><th>健康状態</th><th>輸送業者</th><th>備考</th></tr>
+  <table style="margin-top:8px"><tr><th>No.</th><th>牛舎</th><th>牛房</th><th>個体識別番号</th><th>品種</th><th>性別</th><th>健康状態</th><th>輸送業者</th><th>備考</th></tr>
   ${cows.map((c,i)=>`<tr><td>${i+1}</td>${td(c.barn)}${td(c.pen)}${td(c.earTag)}${td(c.breed)}${td(c.sex)}${td(c.health==='不良'?'不良（'+(c.healthNote||'')+'）':c.health)}${td(c.transporter||r.transporter)}${td(c.note)}</tr>`).join('')||'<tr><td colspan="9">（牛の記録なし）</td></tr>'}</table>
   ${r.memo?`<p>メモ：${esc(r.memo)}</p>`:''}</body></html>`;
   const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
   f.contentDocument.open();f.contentDocument.write(html);f.contentDocument.close();
   setTimeout(()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){toast('印刷できませんでした')}setTimeout(()=>f.remove(),60000)},300);
 }
+
+/* ---------- 現場報告・管理（報告一元管理・牛舎別在庫・個体管理・死亡報告書・削蹄牛リスト・治療・日常作業） ---------- */
+const FSUBS=[['hub','報告一元管理'],['cows','牛舎別在庫・個体管理'],['death','死亡報告書'],['hoof','削蹄牛リスト'],['work','治療・日常作業']];
+const DAILY_CATS=['給餌・飼養','清掃・敷料','牛舎巡回・観察','移動・入退舎','設備・機械','その他'];
+const TL_KIND={death:['死亡報告書','bad'],hoof:['削蹄','purple'],treat:['治療','blue'],daily:['日常作業','warn']};
+function lsGet(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}
+function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+let FSUB='hub',FFARM='',FQ='',FST='all',HFARM='',HKIND='all',HPER='month',HQ='',DFARM='',DPER='month',KFARM='',KST='all',WFARM='';
+const fd=d=>d?String(d).slice(0,10).replace(/-/g,'/'):'—';
+const WD='日月火水木金土';
+const cowAgeM=(birth,at)=>birth?Math.max(0,Math.floor(dayDiff(birth,at||TODAY)/30.4)):null;
+const tagIs=(a,b)=>{const k=tagKey(a);return k!=='0000000000'&&k===tagKey(b)};
+const hankaku=s=>String(s||'').replace(/[０-９Ａ-Ｚａ-ｚ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0));
+const cowTagList=()=>`<datalist id="cowTags">${S.cattle.map(c=>`<option value="${esc(c.earTag)}">${esc([c.farm,c.pen,c.status||'飼養中'].filter(Boolean).join('・'))}</option>`).join('')}</datalist>`;
+const ST_VIEW={'飼養中':['在籍','good'],'出荷':['出荷済','blue'],'死亡':['死亡','bad']};
+const stPill=s=>{const [l,k]=ST_VIEW[s||'飼養中']||[s,'none'];return pill(k,l)};
+const cowLink=t=>{const c=findCattle(t);return c?`<button type="button" class="lnk" data-cow="${c.id}">${esc(t)}</button>`:esc(t||'—')};
+function bindCow(root){(root||document).querySelectorAll('[data-cow]').forEach(b=>b.onclick=()=>openCowDetail(b.dataset.cow))}
+function printDoc(html){
+  const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
+  f.contentDocument.open();f.contentDocument.write(html);f.contentDocument.close();
+  setTimeout(()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){toast('印刷できませんでした')}setTimeout(()=>f.remove(),60000)},300)}
+const farmOpts=(v,allLabel)=>[['',allLabel||'全牛舎']].concat(cfg().farms.map(f=>[f,f])).map(([k,l])=>`<option value="${esc(k)}"${v===k?' selected':''}>${esc(l)}</option>`).join('');
+const selOpts=(list,v)=>list.map(([k,l])=>`<option value="${esc(k)}"${v===k?' selected':''}>${esc(l)}</option>`).join('');
+
+const FV={};
+V.field=()=>`<h1 class="pg">現場報告・管理</h1>
+  <div class="row" role="group" aria-label="現場報告・管理のメニュー">${FSUBS.map(([k,l],i)=>`<button class="btn${FSUB===k?' pri':''}" data-fsub="${k}" aria-pressed="${FSUB===k}">${i+1}. ${l}</button>`).join('')}</div>`+FV[FSUB]();
+V.field.bind=()=>{
+  document.querySelectorAll('[data-fsub]').forEach(b=>b.onclick=()=>{FSUB=b.dataset.fsub;render()});
+  FV[FSUB].bind&&FV[FSUB].bind()};
+
+/* 1. 報告一元管理（死亡報告書・削蹄・治療・日常作業を1つの一覧に） */
+function reportItems(){const it=[];
+  S.deathReports.forEach(r=>it.push({d:r.deathDate||r.reportDate||'',k:'death',r,farm:r.farm,tag:r.earTag,who:r.reporter,head:r.causeStatus||'',body:[r.causeDetail&&'原因：'+r.causeDetail,r.situation].filter(Boolean).join('\n')}));
+  S.hoofList.forEach(r=>it.push({d:r.doneDate||r.plannedDate||'',k:'hoof',r,col:'hoofList',farm:r.farm,tag:r.earTag,head:r.doneDate?'実施済み':'未実施（予定）',body:r.condition||''}));
+  S.treatments.forEach(r=>it.push({d:r.date||'',k:'treat',r,col:'treatments',farm:r.farm,tag:r.earTag,who:r.staff,body:[r.symptom&&'症状：'+r.symptom,r.treatment&&'処置内容：'+r.treatment,r.medicine&&'使用薬剤：'+r.medicine,r.nextCheckDate&&'次回確認日：'+fd(r.nextCheckDate)].filter(Boolean).join('\n')}));
+  S.dailyReports.forEach(r=>it.push({d:r.date||'',k:'daily',r,col:'dailyReports',farm:r.farm,who:r.reporter,head:r.category||'',body:[r.content,r.handover?'【引き継ぎ事項・注意点】'+r.handover:''].filter(Boolean).join('\n')}));
+  return it.sort((a,b)=>String(b.d).localeCompare(String(a.d))||Object.keys(TL_KIND).indexOf(a.k)-Object.keys(TL_KIND).indexOf(b.k))}
+const inPer=(d,p)=>p==='all'?true:p==='month'?ym(d)===M:(!!d&&d>=addDays(TODAY,-(Number(p)-1))&&d<=TODAY);
+function hubFiltered(){
+  const q=hankaku(HQ).trim();
+  return reportItems().filter(x=>(!HFARM||x.farm===HFARM)&&(HKIND==='all'||x.k===HKIND)&&inPer(x.d,HPER)&&
+    (!q||(x.tag&&hankaku(x.tag).includes(q))||[x.farm,x.who,x.head,x.body].some(v=>hankaku(v).includes(q))))}
+function hubList(){
+  const it=hubFiltered();
+  if(!it.length)return '<div class="empty">この条件の報告はありません</div>';
+  const dl=d=>!d?'日付なし':d===TODAY?'今日':d===addDays(TODAY,-1)?'昨日':`${fd(d)}（${WD[parseD(d).getDay()]}）`;
+  let last=null,body='';
+  it.forEach(x=>{if(x.d!==last){last=x.d;body+=`<div class="tl-d">${dl(x.d)}</div>`}
+    const [kl,ks]=TL_KIND[x.k];
+    const btn=x.k==='death'?`<button class="btn sm" data-dredit="${x.r.id}">詳細</button> <button class="btn sm" data-drprint="${x.r.id}">印刷</button>`
+      :x.k==='hoof'?`<button class="btn sm" data-edit="hoofList" data-id="${x.r.id}">詳細</button> <button class="btn sm" data-hoofprint="1">印刷</button>`
+      :`<button class="btn sm" data-edit="${x.col}" data-id="${x.r.id}">詳細</button>`;
+    body+=`<div class="tl-i"><div class="row" style="gap:6px">${pill(ks,kl)}<span class="sub">${esc(fd(x.d))}</span><b>${esc(x.farm||'牛舎なし')}</b>${x.tag?cowLink(x.tag):''}${x.head?`<span>${esc(x.head)}</span>`:''}<span class="sub">${esc(x.who||'')}</span>
+      <span style="margin-left:auto">${btn}</span></div>${x.body?`<p>${esc(x.body)}</p>`:''}</div>`});
+  return `<p class="sub" style="margin:0">${it.length}件</p><div style="display:flex;flex-direction:column;gap:6px">${body}</div>`}
+FV.hub=()=>{
+  const all=reportItems();const per=all.filter(x=>inPer(x.d,HPER)&&(!HFARM||x.farm===HFARM));
+  const cnt=k=>per.filter(x=>x.k===k).length;
+  const alive=f=>S.cattle.filter(c=>(c.status||'飼養中')==='飼養中'&&c.farm===f).length;
+  const latest=f=>all.find(x=>x.farm===f&&x.d);
+  return `<section class="sec"><div class="sec-h"><h2>報告一元管理</h2></div>
+    <p class="sub" style="margin:0">全牛舎の「死亡報告書」「削蹄」「治療報告」「日常作業報告」を、日付の新しい順に1つにまとめて見られます。個体識別番号を押すと、その牛の履歴が見られます。</p>
+    <div class="row"><button class="btn pri" id="qaDeath">＋死亡報告書</button><button class="btn pri" id="qaHoof">＋削蹄牛を追加</button><button class="btn pri" id="qaTreat">＋治療報告</button><button class="btn pri" id="qaDaily">＋日常作業報告</button></div>
+    <div class="grid">${Object.entries(TL_KIND).map(([k,[l]])=>stat(l,cnt(k),'件',HPER==='month'?jpM(M):HPER==='all'?'すべての期間':`直近${HPER}日`)).join('')}</div></section>
+  <section class="sec"><div class="sec-h"><h2>牛舎別の最新状況</h2></div>
+    ${table(['牛舎',{t:'在籍頭数',n:1},'最新の報告',{t:'期間内の報告',n:1}],cfg().farms.map(f=>{const l=latest(f);return [esc(f),alive(f)+'頭',l?`${esc(fd(l.d))} ${pill(TL_KIND[l.k][1],TL_KIND[l.k][0])}`:'—',per.filter(x=>x.farm===f).length+'件']}),'牛舎が登録されていません')}</section>
+  <section class="sec"><div class="sec-h"><h2>報告の一覧</h2></div>
+    <div class="form">
+      <div class="fld"><label for="hf">牛舎</label><select id="hf">${farmOpts(HFARM)}</select></div>
+      <div class="fld"><label for="hk">種別</label><select id="hk">${selOpts([['all','すべて'],['death','死亡報告書'],['hoof','削蹄'],['treat','治療'],['daily','日常作業']],HKIND)}</select></div>
+      <div class="fld"><label for="hp">期間（日付）</label><select id="hp">${selOpts([['month',`表示中の月（${jpM(M)}）`],['7','直近7日'],['30','直近30日'],['all','すべての期間']],HPER)}</select></div>
+      <div class="fld"><label for="hq">キーワード・個体識別番号</label><input id="hq" value="${esc(HQ)}" placeholder="例：1234、下痢"></div></div>
+    <div id="hubList">${hubList()}</div></section>`};
+function bindHubList(root){
+  root=root||document;
+  root.querySelectorAll('[data-dredit]').forEach(b=>b.onclick=()=>deathForm(b.dataset.dredit));
+  root.querySelectorAll('[data-drprint]').forEach(b=>b.onclick=()=>{const r=S.deathReports.find(x=>x.id===b.dataset.drprint);if(r)deathPrint(r)});
+  root.querySelectorAll('[data-hoofprint]').forEach(b=>b.onclick=()=>hoofPrint());
+  root.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const r=S[b.dataset.edit].find(x=>x.id===b.dataset.id);if(r)openForm(b.dataset.edit,r)});
+  bindCow(root)}
+FV.hub.bind=()=>{
+  const pre=HFARM?{farm:HFARM}:undefined;
+  $('#qaDeath').onclick=()=>deathForm(null,pre);
+  $('#qaHoof').onclick=()=>openForm('hoofList',pre);
+  $('#qaTreat').onclick=()=>openForm('treatments',pre);
+  $('#qaDaily').onclick=()=>openForm('dailyReports',pre);
+  $('#hf').onchange=e=>{HFARM=e.target.value;render()};
+  $('#hk').onchange=e=>{HKIND=e.target.value;render()};
+  $('#hp').onchange=e=>{HPER=e.target.value;render()};
+  $('#hq').oninput=e=>{HQ=e.target.value;$('#hubList').innerHTML=hubList();bindHubList($('#hubList'))};
+  bindHubList()};
+
+/* 2. 牛舎別在庫・個体管理 */
+function fieldCowRows(){
+  const q=hankaku(FQ).trim();
+  let a=S.cattle.filter(c=>(!FFARM||c.farm===FFARM)&&(FST==='all'||(c.status||'飼養中')===FST));
+  if(q)a=a.filter(c=>[c.earTag,c.tagNo,c.pen,c.owner].some(v=>hankaku(v).includes(q)));
+  a.sort((x,y)=>String(x.farm||'').localeCompare(String(y.farm||''),'ja')||String(x.pen||'').localeCompare(String(y.pen||''),'ja',{numeric:true})||String(x.earTag||'').localeCompare(String(y.earTag||'')));
+  return table(['個体識別番号','牛舎','牛房','性別',{t:'月齢',n:1},'所有者','状態','操作'],a.map(c=>{const ex=exitOf(c);const ag=cowAgeM(c.birthDate,ex&&ex<TODAY?ex:TODAY);
+    return [`<button type="button" class="lnk" data-cow="${c.id}">${esc(c.earTag||'—')}</button>`,esc(c.farm||'—'),esc(c.pen||'—'),esc(c.sex||'—'),ag==null?'—':ag+'か月',esc(c.owner||'—'),stPill(c.status),
+      `<button class="btn sm" data-cow="${c.id}">詳細・履歴</button> <button class="btn sm" data-edit="cattle" data-id="${c.id}">編集</button>`]}),
+    q?'見つかりません':'この条件の牛はいません')+`<p class="sub" style="margin:0">${a.length}頭</p>`}
+FV.cows=()=>{
+  const n=(list,s)=>list.filter(c=>(c.status||'飼養中')===s).length;
+  const card=(l,list)=>stat(l,n(list,'飼養中'),'頭 在籍',`出荷済 ${n(list,'出荷')}頭・死亡 ${n(list,'死亡')}頭`);
+  return `<section class="sec"><div class="sec-h"><h2>牛舎別の在籍頭数</h2><span class="sub">登録されている牛から自動で数えています</span></div>
+    <div class="grid">${card('全牛舎合計',S.cattle)}${cfg().farms.map(f=>card(f,S.cattle.filter(c=>c.farm===f))).join('')}</div></section>
+  <section class="sec"><div class="sec-h"><h2>牛の一覧</h2><button class="btn pri" data-add="cattle">＋ 牛を登録</button></div>
+    <p class="sub" style="margin:0">「詳細・履歴」を押すと、その牛の死亡報告書・削蹄・治療・分娩・出荷の記録がまとめて見られます。</p>
+    <div class="form">
+      <div class="fld"><label for="ff">牛舎</label><select id="ff">${farmOpts(FFARM)}</select></div>
+      <div class="fld"><label for="fst">状態</label><select id="fst">${selOpts([['all','すべて'],['飼養中','飼養中（在籍）'],['出荷','出荷済'],['死亡','死亡']],FST)}</select></div>
+      <div class="fld"><label for="fq">キーワード（個体識別番号・耳標番号・牛房・所有者）</label><input id="fq" value="${esc(FQ)}" placeholder="例：1234"></div></div>
+    <div id="fdList">${fieldCowRows()}</div></section>`};
+FV.cows.bind=()=>{
+  $('#ff').onchange=e=>{FFARM=e.target.value;render()};
+  $('#fst').onchange=e=>{FST=e.target.value;render()};
+  $('#fq').oninput=e=>{FQ=e.target.value;$('#fdList').innerHTML=fieldCowRows();bindCommon()}};
+
+/* 個体詳細（その牛の情報と履歴） */
+function openCowDetail(id){
+  const c=S.cattle.find(x=>x.id===id);if(!c){toast('この牛の登録が見つかりません');return}
+  const mt=t=>tagIs(t,c.earTag);
+  const mtCalv=t=>!!t&&(mt(t)||(!!c.tagNo&&String(t).trim()===String(c.tagNo).trim()));
+  const desc=(a,b)=>String(b).localeCompare(String(a));
+  const hoof=S.hoofList.filter(r=>mt(r.earTag)).sort((a,b)=>desc(a.doneDate||a.plannedDate||'',b.doneDate||b.plannedDate||''));
+  const tr=S.treatments.filter(r=>mt(r.earTag)).sort((a,b)=>desc(a.date||'',b.date||''));
+  const cv=S.calving.filter(r=>mtCalv(r.damId)||mtCalv(r.calfId)).sort((a,b)=>desc(a.date||'',b.date||''));
+  const sh=S.shipments.filter(r=>(r.cows||[]).some(x=>x.cattleId===c.id||mt(x.earTag))).sort((a,b)=>desc(a.date||'',b.date||''));
+  const dr=S.deathReports.filter(r=>mt(r.earTag)).sort((a,b)=>desc(a.deathDate||a.reportDate||'',b.deathDate||b.reportDate||''));
+  const ex=exitOf(c),ag=cowAgeM(c.birthDate,ex&&ex<TODAY?ex:TODAY);
+  const info=[['個体識別番号',c.earTag],['耳標番号',c.tagNo],['牛舎',c.farm],['牛房',c.pen],['所有者',c.owner],['性別',c.sex],['品種',c.breed||'黒毛和種'],['区分',c.kind],
+    ['生年月日',c.birthDate&&fd(c.birthDate)],['月齢',ag==null?'':ag+'か月'+(ex&&ex<TODAY?'（出荷・死亡の時点）':'')],['導入日',c.introDate&&fd(c.introDate)],['状態',(ST_VIEW[c.status||'飼養中']||[c.status])[0]],['出荷日',c.shipDate&&fd(c.shipDate)],['死亡日',c.deathDate&&fd(c.deathDate)],['死亡原因',c.deathCause],['備考',c.note]].filter(([,v])=>v!=null&&v!=='');
+  const blk=(t,heads,rows,em)=>`<h3 style="margin:6px 0 0;font-size:15px">${t}（${rows.length}件）</h3>`+table(heads,rows,em);
+  openModal(`<h2>${esc(c.earTag)} の詳細・履歴</h2>
+  <div class="row">${stPill(c.status)}<span class="sub">${esc([c.farm,c.pen].filter(Boolean).join('・'))}</span></div>
+  <div class="cert" style="border-width:1px"><dl>${info.map(([l,v])=>`<dt>${l}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div>
+  ${blk('死亡報告書',['死亡日','死亡原因','報告者',''],dr.map(r=>[fd(r.deathDate||r.reportDate),esc([r.causeStatus,r.causeDetail].filter(Boolean).join('：')||'—'),esc(r.reporter||'—'),`<button class="btn sm" data-cddr="${r.id}">印刷</button>`]),'死亡報告書はありません')}
+  ${blk('削蹄履歴',['削蹄予定日','削蹄実施日',{t:'状態・所見',w:1}],hoof.map(r=>[fd(r.plannedDate),r.doneDate?fd(r.doneDate):pill('warn','未実施'),esc(r.condition||'')]),'削蹄の記録はありません')}
+  ${blk('治療履歴',['実施日',{t:'症状',w:1},{t:'処置内容',w:1},'使用薬剤','獣医師・担当者','次回確認日'],tr.map(r=>[fd(r.date),esc(r.symptom||''),esc(r.treatment||''),esc(r.medicine||''),esc(r.staff||''),r.nextCheckDate?fd(r.nextCheckDate):'—']),'治療の記録はありません')}
+  ${blk('分娩履歴',['分娩日','この牛は','母牛','子牛','性別','状態'],cv.map(r=>[fd(r.date),mtCalv(r.damId)?'母牛':'子牛',esc(r.damId||'—'),esc(r.calfId||'—'),esc(r.sex||'—'),esc(r.status||'—')]),'分娩の記録はありません')}
+  ${blk('出荷記録',['出荷日','出荷先','輸送担当','健康状態'],sh.map(r=>{const x=(r.cows||[]).find(x=>x.cattleId===c.id||mt(x.earTag))||{};return [fd(r.date)+(r.time?' '+esc(r.time):''),esc(r.dest||'—'),esc(x.transporter||r.transporter||'—'),x.health==='不良'?pill('bad','不良')+' '+esc(x.healthNote||''):esc(x.health||'—')]}),'出荷の記録はありません')}
+  <div class="sheet-f"><button class="btn dl" id="cdEdit">編集</button><button class="btn" id="cdTreat">治療を追加</button><button class="btn" id="cdHoof">削蹄リストに追加</button>${dr.length?'':'<button class="btn" id="cdDeath">死亡報告書を作成</button>'}<button class="btn pri" id="cdX">閉じる</button></div>`);
+  $('#sheet').classList.add('wide');
+  const base={earTag:c.earTag,farm:c.farm||'',pen:c.pen||''};
+  $('#cdX').onclick=closeModal;
+  $('#cdEdit').onclick=()=>openForm('cattle',c);
+  if($('#cdDeath'))$('#cdDeath').onclick=()=>deathForm(null,{earTag:c.earTag});
+  $('#cdHoof').onclick=()=>openForm('hoofList',base);
+  $('#cdTreat').onclick=()=>openForm('treatments',base);
+  document.querySelectorAll('[data-cddr]').forEach(b=>b.onclick=()=>{const r=S.deathReports.find(x=>x.id===b.dataset.cddr);if(r)deathPrint(r)});
+}
+
+/* 3. 死亡報告書 */
+const CAUSE_ST=['確定','推定','調査中'];
+const DR_SEX=['雄','去勢','雌'];
+const drLinked=r=>{const c=findCattle(r.earTag);return c&&c.status==='死亡'};
+FV.death=()=>{
+  const dOf=r=>r.deathDate||r.reportDate||'';
+  const list=S.deathReports.filter(r=>(!DFARM||r.farm===DFARM)&&(DPER==='all'||(DPER==='fy'?inFY(dOf(r),M):ym(dOf(r))===M))).sort((a,b)=>dOf(b).localeCompare(dOf(a)));
+  const fy=S.deathReports.filter(r=>(!DFARM||r.farm===DFARM)&&inFY(dOf(r),M));
+  return `<section class="sec"><div class="sec-h"><h2>死亡報告書</h2><button class="btn pri" id="drAdd">＋ 死亡報告書を作成</button></div>
+    <p class="sub" style="margin:0">個体識別番号を入れると、登録されている牛の情報（牛舎名・所有者・性別・生年月日・月齢・導入日・品種）が自動で入ります。保存すると、その牛は自動で「死亡」になり、牛舎の在籍頭数に反映されます。「印刷」で紙の死亡報告書（A4）が出せます。</p>
+    <div class="grid">${stat(jpM(M),S.deathReports.filter(r=>(!DFARM||r.farm===DFARM)&&ym(dOf(r))===M).length,'頭')}${stat('年度累計',fy.length,'頭')}${stat('原因を調査中',fy.filter(r=>r.causeStatus==='調査中').length,'頭','年度内')}</div>
+    <div class="form">
+      <div class="fld"><label for="dff">牛舎</label><select id="dff">${farmOpts(DFARM)}</select></div>
+      <div class="fld"><label for="dfp">月</label><select id="dfp">${selOpts([['month',`表示中の月（${jpM(M)}）`],['fy','年度内'],['all','すべて']],DPER)}</select></div></div>
+    ${table(['死亡日','個体識別番号','牛舎',{t:'月齢',n:1},'死亡原因','報告者','在庫',''],list.map(r=>[fd(dOf(r)),cowLink(r.earTag),esc(r.farm||'—'),r.ageMonths==null?'—':r.ageMonths+'か月',
+      pill(r.causeStatus==='確定'?'none':'warn',r.causeStatus||'未記入')+(r.causeDetail?' '+esc(r.causeDetail):''),esc(r.reporter||'—'),
+      drLinked(r)?pill('good','在庫連動済'):pill('none','在庫に登録なし'),
+      `<button class="btn sm" data-dredit="${r.id}">閲覧・編集</button> <button class="btn sm" data-drprint="${r.id}">印刷</button> <button class="btn sm dng" data-drdel="${r.id}">削除</button>`]),'この条件の死亡報告書はありません')}</section>`};
+FV.death.bind=()=>{
+  $('#drAdd').onclick=()=>deathForm(null,DFARM?{farm:DFARM}:undefined);
+  $('#dff').onchange=e=>{DFARM=e.target.value;render()};
+  $('#dfp').onchange=e=>{DPER=e.target.value;render()};
+  document.querySelectorAll('[data-drdel]').forEach(b=>b.onclick=()=>{const r=S.deathReports.find(x=>x.id===b.dataset.drdel);if(r)deathDel(r)});
+  bindHubList()};
+async function deathDel(r){if(!confirm('この死亡報告書を削除しますか？（登録されている牛の「死亡」はそのまま残ります。戻すときは牛の登録を直してください）'))return false;
+  if(await del('deathReports',r.id)){toast('削除しました');return true}return false}
+const DR_KEYS=['reportDate','reporter','earTag','farm','owner','sex','birthDate','ageMonths','introDate','breed','deathDate','foundTime','finder','foundPlace','symptoms','situation','causeStatus','causeDetail','vetName','examDate','diagnosis'];
+function deathForm(id,preset){
+  const cur=id?S.deathReports.find(x=>x.id===id):null;
+  const r=cur?{...cur}:{reportDate:TODAY,reporter:lsGet('usn-field-by'),breed:'黒毛和種',deathDate:TODAY,causeStatus:'調査中',...(preset||{})};
+  const F=(k,l,o)=>field({k,l,...(o||{})},r[k]);
+  const withCur=(list,v)=>v&&!list.includes(v)?list.concat([v]):list;
+  const h=t=>`<h3 style="margin:8px 0 0;font-size:15px">${t}</h3>`;
+  openModal(`<h2>死亡報告書${cur?'（閲覧・編集）':'を作成'}</h2>
+  <div class="form">${F('reportDate','報告日',{t:'date',req:1})}${F('reporter','報告者')}</div>
+  ${h('1. 個体情報')}
+  <div class="form">${F('earTag','個体識別番号',{req:1,list:'cowTags'})}${F('farm','牛舎名',{t:'select',opts:withCur([''].concat(cfg().farms),r.farm)})}${F('owner','所有者',{list:'ownerList'})}
+    ${F('sex','性別',{t:'select',opts:withCur([''].concat(DR_SEX),r.sex)})}${F('birthDate','生年月日',{t:'date'})}${F('ageMonths','月齢（か月）',{t:'number'})}${F('introDate','導入日',{t:'date'})}${F('breed','品種',{list:'breedList'})}</div>
+  <div class="sub" id="dr_hit"></div>
+  ${h('2. 死亡状況')}
+  <div class="form">${F('deathDate','死亡日',{t:'date',req:1})}${F('foundTime','発見時刻',{t:'time'})}${F('finder','発見者')}${F('foundPlace','発見場所')}
+    ${F('symptoms','死亡前の症状・治療経過',{t:'textarea',full:1})}${F('situation','発見時の状況',{t:'textarea',full:1})}</div>
+  ${h('3. 死亡原因・獣医師所見')}
+  <div class="form">${F('causeStatus','死亡原因区分',{t:'select',opts:withCur(CAUSE_ST,r.causeStatus)})}${F('causeDetail','原因詳細')}${F('vetName','獣医師名')}${F('examDate','診察日',{t:'date'})}
+    ${F('diagnosis','診断・所見',{t:'textarea',full:1})}</div>
+  <p class="sub" style="margin:0">保存すると、登録されている同じ番号の牛を自動で「死亡」にして、死亡日と死亡原因を入れます。</p>
+  ${cowTagList()}<datalist id="breedList">${BREEDS.map(b=>`<option value="${b}">`).join('')}</datalist><datalist id="ownerList">${cfg().owners.map(o=>`<option value="${esc(o)}">`).join('')}</datalist>
+  <div class="sheet-f">${cur?'<button class="btn dng dl" id="drDel">削除</button>':''}<button class="btn" id="drC">やめる</button>${cur?'<button class="btn" id="drP">印刷</button>':''}<button class="btn pri" id="drS">保存</button></div>`);
+  $('#sheet').classList.add('wide');
+  const g=k=>{const e=document.getElementById('f_'+k);return e?e.value.trim():''};
+  const set=(k,v)=>{const e=document.getElementById('f_'+k);if(e&&v!=null&&v!=='')e.value=v};
+  const calcAge=()=>{const b=g('birthDate');if(!b)return;const a=cowAgeM(b,g('deathDate')||TODAY);if(a!=null)$('#f_ageMonths').value=a};
+  const hit=fill=>{const t=g('earTag'),c=findCattle(t),box=$('#dr_hit');
+    if(!t){box.textContent='';return}
+    if(!c){box.innerHTML='<span class="pill p-warn">登録なし</span> 登録されている牛の中に、この番号の牛はいません。牛の情報は手で入れてください（このまま保存はできます）。';return}
+    if(fill){set('farm',c.farm);set('owner',c.owner);set('sex',shipSex(c.sex));set('birthDate',c.birthDate);set('introDate',c.introDate);set('breed',c.breed||'黒毛和種');calcAge()}
+    box.innerHTML=`<span class="pill p-good">登録の牛</span> ${esc([c.farm,c.pen,c.owner].filter(Boolean).join('・'))}・いまの状態：${esc((ST_VIEW[c.status||'飼養中']||[c.status])[0])}${c.status==='出荷'?'（出荷済みの牛なので、状態は変えません）':''}`};
+  $('#f_earTag').onchange=()=>{hit(true);const c=findCattle(g('earTag'));if(c)toast('登録の牛が見つかりました。個体情報を自動で入れました')};
+  ['birthDate','deathDate'].forEach(k=>{const e=$('#f_'+k);e.addEventListener('change',calcAge)});
+  if(!cur&&r.earTag)hit(true);else hit(false);
+  $('#drC').onclick=closeModal;
+  if($('#drP'))$('#drP').onclick=()=>deathPrint(cur);
+  if($('#drDel'))$('#drDel').onclick=async()=>{if(await deathDel(cur))closeModal()};
+  $('#drS').onclick=async()=>{
+    const rec={...(cur||{})};delete rec.id;delete rec.sample;
+    DR_KEYS.forEach(k=>rec[k]=g(k));rec.ageMonths=num(rec.ageMonths);
+    if(!rec.reportDate){$('#f_reportDate').focus();toast('「報告日」を入れてください');return}
+    if(!rec.earTag){$('#f_earTag').focus();toast('「個体識別番号」を入れてください');return}
+    if(!rec.deathDate){$('#f_deathDate').focus();toast('「死亡日」を入れてください');return}
+    if(!cur&&S.deathReports.some(x=>tagIs(x.earTag,rec.earTag))&&!confirm('この牛の死亡報告書はもうあります。もう1件作りますか？'))return;
+    $('#drS').disabled=true;
+    if(!(await save('deathReports',cur&&cur.id,rec))){$('#drS').disabled=false;return}
+    if(rec.reporter)lsSet('usn-field-by',rec.reporter);
+    closeModal();
+    const c=findCattle(rec.earTag);let msg='死亡報告書を保存しました';
+    if(!c)msg='死亡報告書を保存しました（登録されている牛の中に、この番号の牛はいないため、在庫は変えていません）';
+    else if(c.status==='出荷')msg='死亡報告書を保存しました（この牛は「出荷済」になっているので、在庫の牛は変えていません）';
+    else{const dd=rec.deathDate||rec.reportDate||TODAY,dc=[rec.causeStatus,rec.causeDetail].filter(Boolean).join('：');
+      const nm=c.farm?(/牛舎$/.test(c.farm)?c.farm:c.farm+'牛舎'):'牛舎';
+      if(c.status==='死亡'&&c.deathDate===dd&&(c.deathCause||'')===dc)msg=`死亡報告書を保存しました（在庫の牛はすでに『死亡』です）`;
+      else if(await save('cattle',c.id,{...strip(c),status:'死亡',deathDate:dd,deathCause:dc}))msg=`死亡報告書を保存しました。在庫の牛を『死亡』に更新し、${nm}の在籍頭数へ自動反映しました`;
+      else msg='死亡報告書は保存しましたが、在庫の牛の更新に失敗しました。牛の登録を直してください'}
+    toast(msg)};
+}
+function deathPrint(r){
+  const v=x=>esc(x==null||x===''?'':x);
+  const box=(cur,o)=>o.map(x=>`<span class="ck">${cur===x?'☑':'□'} ${esc(x)}</span>`).join('');
+  const html=`<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>死亡報告書 ${esc(r.earTag||'')}</title><style>
+  body{font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;font-size:10.5pt;margin:0;color:#000}
+  h1{font-size:18pt;margin:0 0 10px;text-align:center;letter-spacing:.5em}h2{font-size:11.5pt;margin:12px 0 4px;border-left:4px solid #000;padding-left:6px}
+  table{border-collapse:collapse;width:100%}th,td{border:1px solid #000;padding:6px 8px;text-align:left;vertical-align:top}th{background:#eee;white-space:nowrap;width:17%;font-weight:700}
+  .tall{height:72px;white-space:pre-wrap}.hd{width:60%;margin-left:auto;margin-bottom:6px}.ck{margin-right:18px;white-space:nowrap}.of{font-size:9.5pt;margin-bottom:2px}
+  .sign{margin-top:14px;width:45%;margin-left:auto}.sign th{text-align:center;width:auto}.sign td{height:52px}
+  @page{size:A4 portrait;margin:13mm}</style></head><body>
+  <h1>死亡報告書</h1>
+  <table class="hd"><tr><th>報告日</th><td>${v(r.reportDate&&fd(r.reportDate))}</td></tr><tr><th>報告者</th><td>${v(r.reporter)}</td></tr></table>
+  <div class="of">${v(cfg().office)}</div>
+  <h2>1. 個体情報</h2>
+  <table><tr><th>個体識別番号</th><td colspan="3">${v(r.earTag)}</td></tr>
+  <tr><th>牛舎名</th><td>${v(r.farm)}</td><th>所有者</th><td>${v(r.owner)}</td></tr>
+  <tr><th>性別</th><td colspan="3">${box(r.sex,DR_SEX)}</td></tr>
+  <tr><th>生年月日</th><td>${v(r.birthDate&&fd(r.birthDate))}</td><th>月齢</th><td>${r.ageMonths==null||r.ageMonths===''?'　　　':v(r.ageMonths)} か月</td></tr>
+  <tr><th>導入日</th><td>${v(r.introDate&&fd(r.introDate))}</td><th>品種</th><td>${v(r.breed||'黒毛和種')}</td></tr></table>
+  <h2>2. 死亡状況</h2>
+  <table><tr><th>死亡日</th><td>${v(r.deathDate&&fd(r.deathDate))}</td><th>発見時刻</th><td>${r.foundTime?v(r.foundTime.replace(':','時')+'分'):'　　時　　分'}</td></tr>
+  <tr><th>発見者</th><td>${v(r.finder)}</td><th>発見場所</th><td>${v(r.foundPlace)}</td></tr>
+  <tr><th>死亡前の症状・<br>治療経過</th><td colspan="3" class="tall">${v(r.symptoms)}</td></tr>
+  <tr><th>発見時の状況</th><td colspan="3" class="tall">${v(r.situation)}</td></tr></table>
+  <h2>3. 死亡原因・獣医師所見</h2>
+  <table><tr><th>死亡原因区分</th><td colspan="3">${box(r.causeStatus,CAUSE_ST)}</td></tr>
+  <tr><th>原因詳細</th><td colspan="3">${v(r.causeDetail)}</td></tr>
+  <tr><th>獣医師名</th><td>${v(r.vetName)}</td><th>診察日</th><td>${v(r.examDate&&fd(r.examDate))}</td></tr>
+  <tr><th>診断・所見</th><td colspan="3" class="tall">${v(r.diagnosis)}</td></tr></table>
+  <table class="sign"><tr><th>確認者</th><th>責任者</th></tr><tr><td></td><td></td></tr></table>
+  </body></html>`;
+  printDoc(html)}
+
+/* 4. 削蹄牛リスト */
+function hoofFiltered(){
+  return S.hoofList.filter(r=>(!KFARM||r.farm===KFARM)&&(KST==='all'||(KST==='done'?!!r.doneDate:!r.doneDate)))
+    .sort((a,b)=>String(a.plannedDate||'9999').localeCompare(String(b.plannedDate||'9999'))||(num(a.no)??1e9)-(num(b.no)??1e9)||String(a.earTag||'').localeCompare(String(b.earTag||'')))}
+FV.hoof=()=>{
+  const list=hoofFiltered(),done=list.filter(r=>r.doneDate).length;
+  return `<section class="sec"><div class="sec-h"><h2>削蹄牛リスト</h2><button class="btn" id="hoofPrint">印刷</button><button class="btn pri" id="hoofAdd">＋ 削蹄牛を追加</button></div>
+    <p class="sub" style="margin:0">削蹄する牛を入れておき、終わったら「実施済みにする」を押します（削蹄実施日が今日になります。状態・所見は「編集」から入れられます）。個体識別番号を選ぶと、牛舎と牛房が自動で入ります。</p>
+    <div class="grid">${stat('対象頭数',list.length,'頭')}${stat('実施済み頭数',done,'頭')}${stat('未実施頭数',list.length-done,'頭')}</div>
+    <div class="form">
+      <div class="fld"><label for="kf">牛舎</label><select id="kf">${farmOpts(KFARM)}</select></div>
+      <div class="fld"><label for="ks">状態</label><select id="ks">${selOpts([['all','すべて'],['pend','未実施'],['done','実施済み']],KST)}</select></div></div>
+    ${table([{t:'No.',n:1},'個体識別番号','牛舎','牛房','削蹄予定日','削蹄実施日',{t:'状態・所見',w:1},''],list.map((r,i)=>[i+1,cowLink(r.earTag),esc(r.farm||'—'),esc(r.pen||'—'),
+      r.plannedDate?(!r.doneDate&&r.plannedDate<TODAY?pill('warn',fd(r.plannedDate)+' 過ぎ'):fd(r.plannedDate)):'—',r.doneDate?fd(r.doneDate):pill('warn','未実施'),esc(r.condition||''),
+      (r.doneDate?'':`<button class="btn sm pri" data-hoofdone="${r.id}">実施済みにする</button> `)+`<button class="btn sm" data-edit="hoofList" data-id="${r.id}">編集</button>`]),'この条件の牛はいません')}</section>`};
+FV.hoof.bind=()=>{
+  $('#hoofAdd').onclick=()=>openForm('hoofList',KFARM?{farm:KFARM}:undefined);
+  $('#hoofPrint').onclick=()=>hoofPrint();
+  $('#kf').onchange=e=>{KFARM=e.target.value;render()};
+  $('#ks').onchange=e=>{KST=e.target.value;render()};
+  document.querySelectorAll('[data-hoofdone]').forEach(b=>b.onclick=async()=>{const r=S.hoofList.find(x=>x.id===b.dataset.hoofdone);if(!r)return;b.disabled=true;
+    if(await save('hoofList',r.id,{...strip(r),doneDate:TODAY}))toast('実施済みにしました（削蹄実施日：今日）');else b.disabled=false})};
+function hoofPrint(){
+  const list=hoofFiltered(),done=list.filter(r=>r.doneDate).length;
+  if(!list.length){toast('印刷する牛がいません');return}
+  const td=v=>`<td>${esc(v==null||v===''?'':v)}</td>`;
+  printDoc(`<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>削蹄牛リスト ${TODAY}</title><style>
+  body{font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;font-size:10.5pt;margin:0;color:#000}h1{font-size:17pt;margin:0 0 8px;text-align:center;letter-spacing:.3em}
+  .top{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:8px}.kpi{border-collapse:collapse}.kpi th,.kpi td{border:1px solid #000;padding:4px 12px}.kpi th{background:#eee}
+  table.l{border-collapse:collapse;width:100%}.l th,.l td{border:1px solid #000;padding:6px;text-align:left;vertical-align:top;height:20px}.l th{background:#eee;white-space:nowrap}
+  .no{width:5%;text-align:center}.w{width:32%}
+  @page{size:A4 landscape;margin:10mm}</style></head><body>
+  <h1>削蹄牛リスト</h1>
+  <div class="top"><div>${esc(cfg().office||'')}${KFARM?'　牛舎：'+esc(KFARM):''}　印刷日：${fd(TODAY)}</div>
+  <table class="kpi"><tr><th>対象頭数</th><td>${list.length} 頭</td><th>実施済み頭数</th><td>${done} 頭</td><th>未実施頭数</th><td>${list.length-done} 頭</td></tr></table></div>
+  <table class="l"><tr><th class="no">No.</th><th>個体識別番号</th><th>牛舎</th><th>牛房</th><th>削蹄予定日</th><th>削蹄実施日</th><th>状態・所見</th></tr>
+  ${list.map((r,i)=>`<tr><td class="no">${i+1}</td>${td(r.earTag)}${td(r.farm)}${td(r.pen)}${td(r.plannedDate&&fd(r.plannedDate))}${td(r.doneDate&&fd(r.doneDate))}<td class="w">${esc(r.condition||'')}</td></tr>`).join('')}</table></body></html>`)}
+
+/* 5. 治療・日常作業 */
+FV.work=()=>{
+  const fm=r=>!WFARM||r.farm===WFARM;
+  const list=S.treatments.filter(r=>fm(r)&&ym(r.date)===M).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const soon=S.treatments.filter(r=>fm(r)&&r.nextCheckDate&&r.nextCheckDate>=addDays(TODAY,-14)&&r.nextCheckDate<=addDays(TODAY,3)
+    &&!S.treatments.some(x=>x!==r&&tagIs(x.earTag,r.earTag)&&String(x.date)>=r.nextCheckDate)).sort((a,b)=>a.nextCheckDate.localeCompare(b.nextCheckDate));
+  const daily=S.dailyReports.filter(r=>fm(r)&&ym(r.date)===M).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  return `<section class="sec"><div class="form"><div class="fld"><label for="wf">牛舎</label><select id="wf">${farmOpts(WFARM)}</select></div></div></section>
+  ${soon.length?`<section class="sec"><div class="sec-h"><h2>次回確認日が近い牛</h2><span class="sub">次回確認日が3日以内か、過ぎている牛</span></div>
+    ${table(['次回確認日','個体識別番号','牛舎',{t:'前回の症状',w:1},''],soon.map(r=>[r.nextCheckDate<TODAY?pill('bad',fd(r.nextCheckDate)+' 過ぎ'):r.nextCheckDate===TODAY?pill('warn','今日'):fd(r.nextCheckDate),cowLink(r.earTag),esc(r.farm||'—'),esc(r.symptom||''),
+      `<button class="btn sm" data-treatnext="${r.id}">続きを記録</button>`]))}</section>`:''}
+  <section class="sec"><div class="sec-h"><h2>${jpM(M)}の治療報告</h2><button class="btn pri" id="wTreat">＋ 治療報告</button></div>
+    <p class="sub" style="margin:0">個体識別番号を選ぶと、牛舎と牛房が自動で入ります。</p>
+    ${table(['実施日','個体識別番号','牛舎','牛房',{t:'症状',w:1},{t:'処置内容',w:1},'使用薬剤','獣医師・担当者','次回確認日',{t:'備考',w:1},''],list.map(r=>[fd(r.date),cowLink(r.earTag),esc(r.farm||'—'),esc(r.pen||'—'),esc(r.symptom||''),esc(r.treatment||''),esc(r.medicine||''),esc(r.staff||''),r.nextCheckDate?fd(r.nextCheckDate):'—',esc(r.note||''),
+      `<button class="btn sm" data-edit="treatments" data-id="${r.id}">編集</button>`]),'この月の治療報告はありません')}</section>
+  <section class="sec"><div class="sec-h"><h2>${jpM(M)}の日常作業報告</h2><button class="btn pri" id="wDaily">＋ 日常作業報告</button></div>
+    ${table(['日付','牛舎','報告者','作業区分',{t:'作業内容',w:1},{t:'引き継ぎ事項・注意点',w:1},''],daily.map(r=>[fd(r.date),esc(r.farm||'—'),esc(r.reporter||'—'),r.category?pill('warn',r.category):'—',esc(r.content||''),esc(r.handover||''),
+      `<button class="btn sm" data-edit="dailyReports" data-id="${r.id}">編集</button>`]),'この月の日常作業報告はありません')}</section>`};
+FV.work.bind=()=>{
+  const pre=WFARM?{farm:WFARM}:undefined;
+  $('#wf').onchange=e=>{WFARM=e.target.value;render()};
+  $('#wTreat').onclick=()=>openForm('treatments',pre);
+  $('#wDaily').onclick=()=>openForm('dailyReports',pre);
+  document.querySelectorAll('[data-treatnext]').forEach(b=>b.onclick=()=>{const r=S.treatments.find(x=>x.id===b.dataset.treatnext);if(r)openForm('treatments',{earTag:r.earTag,farm:r.farm||'',pen:r.pen||'',symptom:r.symptom||'',medicine:r.medicine||'',staff:r.staff||''})})};
 
 /* ---------- 改善リクエスト（Claudeが1日3回読んで、画面の小さな変更は直す） ---------- */
 const REQ_ST={'未対応':'none','対応中':'warn','確認待ち':'warn','対応済み':'good','対応しない':'none','取り下げ':'none'};
